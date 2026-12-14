@@ -6,6 +6,9 @@ const kort = new Intl.DateTimeFormat('nl-NL', { timeZone: ZONE, dateStyle: 'medi
 /** De datum (JJJJ-MM-DD) in Nederland; een Worker zelf draait in UTC. */
 export const vandaag = (nu = new Date()) => iso.format(nu)
 
+/** Datum (JJJJ-MM-DD) van een aantal dagen geleden. */
+export const dagenTerug = (dagen: number) => vandaag(new Date(Date.now() - dagen * 86_400_000))
+
 export const toonTijdstip = (unix: number) => kort.format(unix * 1000)
 // Midden op de dag, zodat de tijdzone de datum niet kan verschuiven.
 export const toonDatum = (datum: string) => kort.format(new Date(`${datum}T12:00:00Z`))

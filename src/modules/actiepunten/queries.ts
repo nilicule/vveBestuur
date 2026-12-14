@@ -1,5 +1,6 @@
 import { auditRegel } from '../../core/audit.ts'
 import { vandaag } from '../../core/datum.ts'
+import type { Rol } from '../../core/permissies.ts'
 
 export const STATUSSEN = ['open', 'on_hold', 'afgerond'] as const
 export type Status = (typeof STATUSSEN)[number]
@@ -135,12 +136,12 @@ export async function eigenarenPerPunt(db: D1Database, userId: number) {
 /** Alles wat de formulieren nodig hebben. */
 export async function keuzes(db: D1Database) {
   const [gebruikers, vergaderingen, punten] = await db.batch([
-    db.prepare('SELECT id, naam FROM users WHERE actief = 1 ORDER BY naam COLLATE NOCASE'),
+    db.prepare('SELECT id, naam, rol FROM users WHERE actief = 1 ORDER BY naam COLLATE NOCASE'),
     db.prepare('SELECT id, datum, type FROM meetings ORDER BY datum DESC, id DESC LIMIT 12'),
     db.prepare('SELECT nummer, titel FROM action_items'),
   ])
   return {
-    gebruikers: rijen<Persoon>(gebruikers),
+    gebruikers: rijen<Persoon & { rol: Rol }>(gebruikers),
     vergaderingen: rijen<Vergadering>(vergaderingen),
     nummers: new Map(
       rijen<{ nummer: number; titel: string }>(punten).map((p) => [p.nummer, p.titel]),
@@ -225,7 +226,13 @@ const updateInvoegen = (
 const namen = (k: Keuze) => [...k.gebruikers.map((g) => g.naam), ...k.vrij].join(', ') || 'niemand'
 
 /** Geeft het nummer terug: automatisch het hoogste + 1. */
-export async function maakAan(db: D1Database, auteurId: number, v: Velden, keuze: Keuze) {
+export async function maakAan(
+  db: D1Database,
+  auteurId: number,
+  v: Velden,
+  keuze: Keuze,
+  vergadering: Vergadering | null = null,
+) {
   const toegewezen = keuze.gebruikers.length + keuze.vrij.length > 0
   const [nieuw] = await db.batch([
     db
@@ -234,7 +241,7 @@ export async function maakAan(db: D1Database, auteurId: number, v: Velden, keuze
          SELECT COALESCE(MAX(nummer), 0) + 1, ?, ?, ?, ? FROM action_items
          RETURNING nummer`,
       )
-      .bind(v.titel, v.beschrijving, v.prio, vandaag()),
+      .bind(v.titel, v.beschrijving, v.prio, vergadering?.datum ?? vandaag()),
     ...eigenarenInvoegen(db, keuze, null),
     ...(toegewezen
       ? [
@@ -242,7 +249,7 @@ export async function maakAan(db: D1Database, auteurId: number, v: Velden, keuze
             soort: 'toewijzing',
             tekst: `Toegewezen aan ${namen(keuze)}.`,
             auteurId,
-            vergadering: null,
+            vergadering,
           }),
         ]
       : []),
@@ -273,22 +280,25 @@ export async function bewerk(db: D1Database, auteurId: number, punt: Actiepunt, 
   ])
 }
 
-export const voegUpdateToe = (
+type Wijziging = { auteurId: number; toelichting: string; vergadering: Vergadering | null }
+
+// Deze functies geven statements terug, zodat de aanroeper alles in een batch() kan zetten.
+// Een lege lijst betekent: er verandert niets.
+
+export const updateToevoegen = (
   db: D1Database,
-  auteurId: number,
   punt: Actiepunt,
   tekst: string,
-  vergadering: Vergadering | null,
-) =>
-  db.batch([
-    updateInvoegen(db, punt.id, { soort: 'tekst', tekst, auteurId, vergadering }),
-    auditRegel(db, {
-      userId: auteurId,
-      actie: 'update_toegevoegd',
-      entiteit: 'actiepunt',
-      entiteitId: punt.id,
-    }),
-  ])
+  x: Omit<Wijziging, 'toelichting'>,
+) => [
+  updateInvoegen(db, punt.id, { soort: 'tekst', tekst, ...x }),
+  auditRegel(db, {
+    userId: x.auteurId,
+    actie: 'update_toegevoegd',
+    entiteit: 'actiepunt',
+    entiteitId: punt.id,
+  }),
+]
 
 export const bewerkUpdate = (
   db: D1Database,
@@ -310,16 +320,13 @@ export const bewerkUpdate = (
 const metToelichting = (zin: string, toelichting: string) =>
   toelichting ? `${zin}\n${toelichting}` : zin
 
-type Context = { auteurId: number; toelichting: string; vergadering: Vergadering | null }
-
 /** Zonder echte wijziging blijft alleen de toelichting over, als gewone update. */
-const alleenToelichting = async (db: D1Database, punt: Actiepunt, x: Context) => {
-  if (x.toelichting) await voegUpdateToe(db, x.auteurId, punt, x.toelichting, x.vergadering)
-}
+const alleenToelichting = (db: D1Database, punt: Actiepunt, x: Wijziging) =>
+  x.toelichting ? updateToevoegen(db, punt, x.toelichting, x) : []
 
-export async function wijzigStatus(db: D1Database, punt: Actiepunt, status: Status, x: Context) {
+export function statusWijzigen(db: D1Database, punt: Actiepunt, status: Status, x: Wijziging) {
   if (status === punt.status) return alleenToelichting(db, punt, x)
-  await db.batch([
+  return [
     db
       .prepare('UPDATE action_items SET status = ?, closed_at = ? WHERE id = ?')
       .bind(status, status === 'afgerond' ? (x.vergadering?.datum ?? vandaag()) : null, punt.id),
@@ -329,8 +336,7 @@ export async function wijzigStatus(db: D1Database, punt: Actiepunt, status: Stat
         `Status gewijzigd van ${STATUS_LABELS[punt.status]} naar ${STATUS_LABELS[status]}.`,
         x.toelichting,
       ),
-      auteurId: x.auteurId,
-      vergadering: x.vergadering,
+      ...x,
     }),
     auditRegel(db, {
       userId: x.auteurId,
@@ -339,34 +345,33 @@ export async function wijzigStatus(db: D1Database, punt: Actiepunt, status: Stat
       entiteitId: punt.id,
       details: { van: punt.status, naar: status },
     }),
-  ])
+  ]
 }
 
-export async function wijsToe(
+const sleutel = (delen: (number | string)[]) => delen.map(String).sort().join('|')
+/** Vergelijkbare vorm van een groep personen, los van volgorde en hoofdletters. */
+export const eigenarenSleutel = (eigenaren: Eigenaar[]) =>
+  sleutel(eigenaren.map((e) => e.user_id ?? `naam:${e.naam.toLowerCase()}`))
+export const keuzeSleutel = (keuze: Keuze) =>
+  sleutel([...keuze.gebruikers.map((g) => g.id), ...keuze.vrij.map((n) => `naam:${n.toLowerCase()}`)])
+
+export function toewijzen(
   db: D1Database,
   punt: Actiepunt,
   huidig: Eigenaar[],
   keuze: Keuze,
-  x: Context,
+  x: Wijziging,
 ) {
-  const sleutels = (ids: (number | string)[]) => ids.map(String).sort().join('\n')
-  const was = sleutels(huidig.map((e) => e.user_id ?? `naam:${e.naam.toLowerCase()}`))
-  const wordt = sleutels([
-    ...keuze.gebruikers.map((g) => g.id),
-    ...keuze.vrij.map((n) => `naam:${n.toLowerCase()}`),
-  ])
-  if (was === wordt) return alleenToelichting(db, punt, x)
-
+  if (eigenarenSleutel(huidig) === keuzeSleutel(keuze)) return alleenToelichting(db, punt, x)
   const van = huidig.map((e) => e.naam).join(', ') || 'niemand'
   const naar = namen(keuze)
-  await db.batch([
+  return [
     db.prepare('DELETE FROM action_item_owners WHERE action_item_id = ?').bind(punt.id),
     ...eigenarenInvoegen(db, keuze, punt.id),
     updateInvoegen(db, punt.id, {
       soort: 'toewijzing',
       tekst: metToelichting(`Toegewezen aan ${naar} (was: ${van}).`, x.toelichting),
-      auteurId: x.auteurId,
-      vergadering: x.vergadering,
+      ...x,
     }),
     auditRegel(db, {
       userId: x.auteurId,
@@ -375,5 +380,10 @@ export async function wijsToe(
       entiteitId: punt.id,
       details: { van, naar },
     }),
-  ])
+  ]
+}
+
+/** batch() weigert een lege lijst. */
+export const voerUit = async (db: D1Database, statements: D1PreparedStatement[]) => {
+  if (statements.length) await db.batch(statements)
 }

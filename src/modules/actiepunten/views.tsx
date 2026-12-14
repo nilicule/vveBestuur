@@ -144,15 +144,20 @@ export const Overzicht = (p: {
 
 export type Gekozen = { ids: number[]; vrij: string }
 
-const EigenarenKeuze = (p: { gebruikers: Persoon[]; huidig: Eigenaar[]; gekozen: Gekozen }) => {
-  // Een gedeactiveerde eigenaar blijft zichtbaar zolang die nog aan het punt hangt.
+export const PersonenKeuze = (p: {
+  legenda: string
+  gebruikers: Persoon[]
+  huidig: Eigenaar[]
+  gekozen: Gekozen
+}) => {
+  // Wie gedeactiveerd is, blijft zichtbaar zolang die nog gekozen is.
   const oud = p.huidig
     .filter((e) => e.user_id !== null && !p.gebruikers.some((g) => g.id === e.user_id))
     .map((e) => ({ id: e.user_id!, naam: `${e.naam} (gedeactiveerd)` }))
   return (
     <>
       <fieldset>
-        <legend>Eigenaren</legend>
+        <legend>{p.legenda}</legend>
         {[...p.gebruikers, ...oud].map((g) => (
           <label class="vink">
             <input type="checkbox" name="gebruiker" value={g.id} checked={p.gekozen.ids.includes(g.id)} />
@@ -210,7 +215,7 @@ export const PuntFormulier = (p: {
         ))}
       </select>
     </label>
-    {p.eigenaren && <EigenarenKeuze {...p.eigenaren} huidig={[]} />}
+    {p.eigenaren && <PersonenKeuze legenda="Eigenaren" {...p.eigenaren} huidig={[]} />}
     <div class="rij">
       <button>Opslaan</button>
       <a href={p.terug}>Annuleren</a>
@@ -220,6 +225,7 @@ export const PuntFormulier = (p: {
 
 export const UpdateFormulier = (p: { tekst: string; terug: string }) => (
   <form method="post" class="kaart">
+    <input type="hidden" name="terug" value={p.terug} />
     <label>
       Update
       <textarea name="tekst" rows={6} maxlength={10000} required autofocus>
@@ -235,7 +241,7 @@ export const UpdateFormulier = (p: { tekst: string; terug: string }) => (
 
 // --- Snelle acties (dashboard) ----------------------------------------------
 
-const StatusKeuze = ({ status }: { status: Status }) => (
+export const StatusKeuze = ({ status }: { status: Status }) => (
   <label>
     Status
     <select name="status">
@@ -248,7 +254,7 @@ const StatusKeuze = ({ status }: { status: Status }) => (
   </label>
 )
 
-const huidigeKeuze = (eigenaren: Eigenaar[]): Gekozen => ({
+export const huidigeKeuze = (eigenaren: Eigenaar[]): Gekozen => ({
   ids: eigenaren.flatMap((e) => e.user_id ?? []),
   vrij: eigenaren.filter((e) => e.user_id === null).map((e) => e.naam).join(', '),
 })
@@ -280,7 +286,7 @@ export const SnelleActies = (p: {
         </form>
         <form method="post" action={`${basis}/eigenaren`}>
           <Terug />
-          <EigenarenKeuze
+          <PersonenKeuze legenda="Eigenaren"
             gebruikers={p.gebruikers}
             huidig={p.eigenaren}
             gekozen={huidigeKeuze(p.eigenaren)}
@@ -379,7 +385,7 @@ export const Detail = (p: {
             </form>
             {p.magToewijzen && (
               <form method="post" action={`${basis}/eigenaren`} class="kaart">
-                <EigenarenKeuze gebruikers={p.gebruikers} huidig={p.eigenaren} gekozen={gekozen} />
+                <PersonenKeuze legenda="Eigenaren" gebruikers={p.gebruikers} huidig={p.eigenaren} gekozen={gekozen} />
                 <label>
                   Toelichting
                   <input

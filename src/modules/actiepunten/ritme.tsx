@@ -5,7 +5,7 @@ export const AANTAL_RAMEN = 6
 /** Vanaf zoveel vergaderingen zonder update noemen we het stilliggen. */
 export const STIL_VANAF = 2
 
-export type Raam = { datum: string; stand: 'aan' | 'uit' | 'nvt' }
+export type Raam = { datum: string; stand: 'aan' | 'uit' | 'nvt' | 'vandaag' }
 export type Ritme = { ramen: Raam[]; stil: number }
 
 /**
@@ -15,6 +15,7 @@ export type Ritme = { ramen: Raam[]; stil: number }
 export function berekenRitme(
   vergaderdatums: string[],
   punt: { created_at: string; updates: string[] },
+  nu = vandaag(),
 ): Ritme {
   const oplopend = [...vergaderdatums].sort()
   const ramen = oplopend.map((datum, i): Raam => {
@@ -22,10 +23,13 @@ export function berekenRitme(
     const inPeriode = (d: string) => d >= datum && (!volgende || d < volgende)
     if (punt.updates.some(inPeriode)) return { datum, stand: 'aan' }
     // Ontstaan na deze vergadering, of tijdens: dan valt er nog niets stil te liggen.
-    return { datum, stand: punt.created_at >= datum ? 'nvt' : 'uit' }
+    if (punt.created_at >= datum) return { datum, stand: 'nvt' }
+    // Een vergadering van vandaag loopt nog; die telt pas vanaf morgen als stil.
+    return { datum, stand: datum >= nu ? 'vandaag' : 'uit' }
   })
+  const geweest = ramen.filter((r) => r.stand !== 'vandaag')
   let stil = 0
-  while (ramen.at(-1 - stil)?.stand === 'uit') stil++
+  while (geweest.at(-1 - stil)?.stand === 'uit') stil++
   return { ramen, stil }
 }
 
@@ -70,11 +74,11 @@ export const StilBadge = ({ punt, ritme }: { punt: { status: Status }; ritme: Ri
     </span>
   ) : null
 
-const STAND = { aan: 'update', uit: 'geen update', nvt: 'bestond nog niet' }
+const STAND = { aan: 'update', uit: 'geen update', nvt: 'bestond nog niet', vandaag: 'nog niet besproken' }
 
 export const Ramen = ({ ritme }: { ritme: Ritme }) => {
   const aan = ritme.ramen.filter((r) => r.stand === 'aan').length
-  const telbaar = ritme.ramen.filter((r) => r.stand !== 'nvt').length
+  const telbaar = ritme.ramen.filter((r) => r.stand === 'aan' || r.stand === 'uit').length
   if (!ritme.ramen.length) return null
   return (
     <div
@@ -83,7 +87,7 @@ export const Ramen = ({ ritme }: { ritme: Ritme }) => {
       aria-label={`Update bij ${aan} van de laatste ${telbaar} bestuursvergaderingen`}
     >
       {ritme.ramen.map((r) => (
-        <span class={`raam ${r.stand}`} title={`${toonDatum(r.datum)}: ${STAND[r.stand]}`} />
+        <span class={`raam ${r.stand === 'vandaag' ? 'nvt' : r.stand}`} title={`${toonDatum(r.datum)}: ${STAND[r.stand]}`} />
       ))}
     </div>
   )

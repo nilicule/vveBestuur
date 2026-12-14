@@ -34,9 +34,10 @@ const update = (puntId: number, datum: string, meetingId: number | null = null, 
 
 describe('ritme', () => {
   const vergaderingen = ['2026-04-10', '2026-03-10', '2026-02-10', '2026-01-10']
+  let nu = '2026-12-01'
   const ritme = (created_at: string, ...updates: string[]) => {
-    const r = berekenRitme(vergaderingen, { created_at, updates })
-    return `${r.ramen.map((x) => ({ aan: '#', uit: '.', nvt: '_' })[x.stand]).join('')} ${r.stil}`
+    const r = berekenRitme(vergaderingen, { created_at, updates }, nu)
+    return `${r.ramen.map((x) => ({ aan: '#', uit: '.', nvt: '_', vandaag: '?' })[x.stand]).join('')} ${r.stil}`
   }
   it('telt vergaderingen na de laatste update of het ontstaan', () => {
     expect(ritme('2025-01-01')).toBe('.... 4')
@@ -48,6 +49,13 @@ describe('ritme', () => {
     // Ontstaan tijdens de vergadering van februari.
     expect(ritme('2026-02-10')).toBe('__.. 2')
     expect(ritme('2026-05-01')).toBe('____ 0')
+  })
+  it('telt een vergadering van vandaag pas mee als er een update is, of vanaf morgen', () => {
+    nu = '2026-04-10'
+    expect(ritme('2025-01-01', '2026-01-10')).toBe('#..? 2')
+    expect(ritme('2025-01-01', '2026-01-10', '2026-04-10')).toBe('#..# 0')
+    nu = '2026-04-11'
+    expect(ritme('2025-01-01', '2026-01-10')).toBe('#... 3')
   })
   it('kan tegen nul vergaderingen', () => {
     expect(berekenRitme([], { created_at: '2026-01-01', updates: [] })).toEqual({ ramen: [], stil: 0 })
@@ -131,7 +139,8 @@ describe('vergaderingen', () => {
     const { cookie } = await als('lezer')
     const ids = []
     // Twee op dezelfde dag: bladeren mag er geen overslaan.
-    for (const d of ['2026-02-10', '2026-03-10', '2026-03-10', '2026-04-10']) ids.push(await vergadering(d))
+    for (const [d, type] of [['2026-02-10'], ['2026-03-10'], ['2026-03-10', 'alv'], ['2026-04-10']] as const)
+      ids.push(await vergadering(d, type))
     const p = await punt({ titel: 'Dak' })
     await update(p, '2026-03-10', ids[1])
     await update(p, '2026-04-10', ids[3])

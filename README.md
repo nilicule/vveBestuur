@@ -5,7 +5,7 @@ Workers en D1, binnen het free plan. Ontwerp en fasering staan in
 [`docs/superpowers/specs`](docs/superpowers/specs/2026-12-14-vve-bestuursportaal-design.md).
 
 Nu gebouwd: inloggen en gebruikersbeheer (stap 1), actiepunten met updates en toewijzen
-(stap 2), en het dashboard met vergaderoverzicht (stap 3).
+(stap 2), het dashboard met vergaderoverzicht (stap 3) en de vergaderingmodus (stap 4).
 
 ## Lokaal starten
 

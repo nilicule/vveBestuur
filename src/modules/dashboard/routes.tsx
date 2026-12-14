@@ -7,7 +7,7 @@ import { actieveGebruikers, eigenarenPerPunt, lijst, type LijstRij } from '../ac
 import { haalRitmes, RamenUitleg } from '../actiepunten/ritme.tsx'
 import { SnelleActies, TaakRij } from '../actiepunten/views.tsx'
 import { alleVergaderingen } from '../vergaderingen/queries.ts'
-import { VergaderingLijst } from '../vergaderingen/routes.tsx'
+import { VergaderingLijst } from '../vergaderingen/views.tsx'
 
 const routes = new Hono<AppEnv>()
 
@@ -62,6 +62,13 @@ routes.get('/', vereist('portaal.lezen'), async (c) => {
           <h2>Vergaderingen</h2>
           <a href="/vergaderingen">Alle</a>
         </div>
+        {mag(ik.rol, 'vergaderingen.schrijven') && (
+          <p>
+            <a class="knop" href="/vergaderingen/nieuw">
+              Nieuwe vergadering
+            </a>
+          </p>
+        )}
         <VergaderingLijst vergaderingen={vergaderingen} />
       </section>
     </div>,

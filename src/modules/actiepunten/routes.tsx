@@ -1,10 +1,11 @@
 import { Hono, type Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
-import { leesFormulier, leesLijst } from '../../core/formulier.ts'
+import { leesFormulier } from '../../core/formulier.ts'
 import { Melding, pagina } from '../../core/layout.tsx'
 import type { Module } from '../../core/module.ts'
 import { mag, vereist } from '../../core/permissies.ts'
 import type { AppEnv } from '../../core/types.ts'
+import { leesPersonen, normaliseer, tekstTeLang, veiligTerug } from './invoer.ts'
 import * as q from './queries.ts'
 import { haalRitmes } from './ritme.tsx'
 import {
@@ -28,9 +29,9 @@ const routes = new Hono<AppEnv>()
 const ik = (c: C) => c.get('gebruiker')!
 const naarPunt = (c: C, nummer: number) => c.redirect(`/actiepunten/${nummer}`, 303)
 
-/** Snelle acties op het dashboard keren daar terug. Alleen dat ene pad, dus geen open redirect. */
+/** Terug naar waar het formulier vandaan kwam, of anders naar het actiepunt. */
 const naWijziging = async (c: C, nummer: number) =>
-  (await leesFormulier(c, 'terug')).terug === '/' ? c.redirect('/', 303) : naarPunt(c, nummer)
+  c.redirect(veiligTerug((await leesFormulier(c, 'terug')).terug) ?? `/actiepunten/${nummer}`, 303)
 
 // --- Invoer lezen en controleren --------------------------------------------
 
@@ -41,8 +42,10 @@ async function puntUitPad(c: C) {
 }
 
 /** Een gekozen vergadering moet bestaan; leeg betekent: geen vergadering. */
-async function leesVergadering(c: C) {
-  const { vergadering } = await leesFormulier(c, 'vergadering')
+const leesVergadering = async (c: C) =>
+  vergaderingVoor(c, (await leesFormulier(c, 'vergadering')).vergadering)
+
+async function vergaderingVoor(c: C, vergadering: string | undefined) {
   if (!vergadering) return null
   const gevonden = await q.zoekVergadering(c.env.DB, Number(vergadering))
   if (!gevonden) throw new HTTPException(400, { message: 'Deze vergadering bestaat niet.' })
@@ -64,33 +67,6 @@ async function leesPunt(c: C): Promise<{ invoer: PuntInvoer; velden: q.Velden; f
     velden: { titel, beschrijving, prio: invoer.prio === '1' ? 1 : 2 },
     fout,
   }
-}
-
-// Formulieren sturen \r\n; we bewaren gewone regeleindes.
-const normaliseer = (tekst: string) => tekst.replaceAll('\r\n', '\n').trim()
-const tekstTeLang = (tekst: string) =>
-  tekst.length > 10_000 && 'De tekst mag hoogstens 10.000 tekens zijn.'
-
-async function leesEigenaren(c: C, huidig: q.Eigenaar[]) {
-  const { vrij } = await leesFormulier(c, 'vrij')
-  const ids = [...new Set((await leesLijst(c, 'gebruiker')).map(Number))]
-  const gekozen: Gekozen = { ids, vrij }
-
-  const toegestaan = new Map((await q.actieveGebruikers(c.env.DB)).map((g) => [g.id, g]))
-  for (const e of huidig) if (e.user_id) toegestaan.set(e.user_id, { id: e.user_id, naam: e.naam })
-  const gebruikers = ids.flatMap((id) => toegestaan.get(id) ?? [])
-
-  const uniek = new Map<string, string>()
-  for (const naam of vrij.split(',').map((n) => n.trim()).filter(Boolean))
-    if (!uniek.has(naam.toLowerCase())) uniek.set(naam.toLowerCase(), naam)
-  const namen = [...uniek.values()]
-
-  const fout =
-    (gebruikers.length !== ids.length && 'Een gekozen gebruiker bestaat niet of is gedeactiveerd.') ||
-    (namen.some((n) => n.length > 100) && 'Een naam mag hoogstens 100 tekens zijn.') ||
-    (namen.length > 10 && 'Vul hoogstens 10 namen in.') ||
-    null
-  return { keuze: { gebruikers, vrij: namen } satisfies q.Keuze, gekozen, fout }
 }
 
 // --- Overzicht --------------------------------------------------------------
@@ -121,7 +97,10 @@ routes.get('/', lezen, async (c) => {
 // --- Aanmaken en bewerken ---------------------------------------------------
 
 async function nieuwPagina(c: C, invoer: PuntInvoer, gekozen: Gekozen, fout?: string) {
-  const gebruikers = await q.actieveGebruikers(c.env.DB)
+  const [gebruikers, vergadering] = await Promise.all([
+    q.actieveGebruikers(c.env.DB),
+    vergaderingVoor(c, c.req.query('vergadering')),
+  ])
   return pagina(
     c,
     'Nieuw actiepunt',
@@ -130,23 +109,28 @@ async function nieuwPagina(c: C, invoer: PuntInvoer, gekozen: Gekozen, fout?: st
       <PuntFormulier
         invoer={invoer}
         eigenaren={{ gebruikers, gekozen }}
-        terug="/actiepunten"
+        terug={vergadering ? `/vergaderingen/${vergadering.id}/doorlopen` : '/actiepunten'}
       />
     </>,
     fout ? 400 : 200,
   )
 }
 
+// Met ?vergadering=<id> hoort het nieuwe punt bij die vergadering en ga je daarna verder in de modus.
 routes.get('/nieuw', schrijven, (c) =>
   nieuwPagina(c, { titel: '', beschrijving: '', prio: '2' }, { ids: [], vrij: '' }),
 )
 
 routes.post('/nieuw', schrijven, toewijzen, async (c) => {
   const { invoer, velden, fout } = await leesPunt(c)
-  const eigenaren = await leesEigenaren(c, [])
+  const eigenaren = await leesPersonen(c, [])
   const probleem = fout ?? eigenaren.fout
   if (probleem) return nieuwPagina(c, invoer, eigenaren.gekozen, probleem)
-  return naarPunt(c, await q.maakAan(c.env.DB, ik(c).id, velden, eigenaren.keuze))
+  const vergadering = await vergaderingVoor(c, c.req.query('vergadering'))
+  const nummer = await q.maakAan(c.env.DB, ik(c).id, velden, eigenaren.keuze, vergadering)
+  return vergadering
+    ? c.redirect(`/vergaderingen/${vergadering.id}/doorlopen?punt=${nummer}`, 303)
+    : naarPunt(c, nummer)
 })
 
 const bewerkPagina = (c: C, punt: q.Actiepunt, invoer: PuntInvoer, fout?: string) =>
@@ -211,7 +195,8 @@ routes.post(`${PUNT}/updates`, schrijven, async (c) => {
   const tekst = normaliseer(f.tekst)
   const fout = (!tekst && 'Vul een tekst in.') || tekstTeLang(tekst)
   if (fout) return detailPagina(c, g, fout, f)
-  await q.voegUpdateToe(c.env.DB, ik(c).id, g.punt, tekst, await leesVergadering(c))
+  const wijziging = { auteurId: ik(c).id, vergadering: await leesVergadering(c) }
+  await q.voerUit(c.env.DB, q.updateToevoegen(c.env.DB, g.punt, tekst, wijziging))
   return naWijziging(c, g.punt.nummer)
 })
 
@@ -222,29 +207,30 @@ async function updateUitPad(c: C) {
   return { punt, update }
 }
 
-const updatePagina = (c: C, punt: q.Actiepunt, tekst: string, fout?: string) =>
+const updatePagina = (c: C, punt: q.Actiepunt, tekst: string, terug: string | undefined, fout?: string) =>
   pagina(
     c,
     `Update bij “${punt.titel}” bewerken`,
     <>
       {fout && <Melding>{fout}</Melding>}
-      <UpdateFormulier tekst={tekst} terug={`/actiepunten/${punt.nummer}`} />
+      <UpdateFormulier tekst={tekst} terug={veiligTerug(terug) ?? `/actiepunten/${punt.nummer}`} />
     </>,
     fout ? 400 : 200,
   )
 
 routes.get(`${PUNT}/updates/:id{[0-9]+}/bewerken`, schrijven, async (c) => {
   const { punt, update } = await updateUitPad(c)
-  return updatePagina(c, punt, update.tekst)
+  return updatePagina(c, punt, update.tekst, c.req.query('terug'))
 })
 
 routes.post(`${PUNT}/updates/:id{[0-9]+}/bewerken`, schrijven, async (c) => {
   const { punt, update } = await updateUitPad(c)
-  const tekst = normaliseer((await leesFormulier(c, 'tekst')).tekst)
+  const f = await leesFormulier(c, 'tekst', 'terug')
+  const tekst = normaliseer(f.tekst)
   const fout = (!tekst && 'Vul een tekst in.') || tekstTeLang(tekst)
-  if (fout) return updatePagina(c, punt, tekst, fout)
+  if (fout) return updatePagina(c, punt, tekst, f.terug, fout)
   if (tekst !== update.tekst) await q.bewerkUpdate(c.env.DB, ik(c).id, update, tekst)
-  return naarPunt(c, punt.nummer)
+  return naWijziging(c, punt.nummer)
 })
 
 const leesToelichting = async (c: C) =>
@@ -254,24 +240,30 @@ routes.post(`${PUNT}/status`, schrijven, async (c) => {
   const g = await puntUitPad(c)
   const { status } = await leesFormulier(c, 'status')
   if (!q.isStatus(status)) return detailPagina(c, g, 'Kies een geldige status.')
-  await q.wijzigStatus(c.env.DB, g.punt, status, {
-    auteurId: ik(c).id,
-    toelichting: await leesToelichting(c),
-    vergadering: await leesVergadering(c),
-  })
+  await q.voerUit(
+    c.env.DB,
+    q.statusWijzigen(c.env.DB, g.punt, status, {
+      auteurId: ik(c).id,
+      toelichting: await leesToelichting(c),
+      vergadering: await leesVergadering(c),
+    }),
+  )
   return naWijziging(c, g.punt.nummer)
 })
 
 routes.post(`${PUNT}/eigenaren`, toewijzen, async (c) => {
   const g = await puntUitPad(c)
-  const { keuze, gekozen, fout } = await leesEigenaren(c, g.eigenaren)
+  const { keuze, gekozen, fout } = await leesPersonen(c, g.eigenaren)
   const toelichting = await leesToelichting(c)
   if (fout) return detailPagina(c, g, fout, { gekozen, toelichting })
-  await q.wijsToe(c.env.DB, g.punt, g.eigenaren, keuze, {
-    auteurId: ik(c).id,
-    toelichting,
-    vergadering: await leesVergadering(c),
-  })
+  await q.voerUit(
+    c.env.DB,
+    q.toewijzen(c.env.DB, g.punt, g.eigenaren, keuze, {
+      auteurId: ik(c).id,
+      toelichting,
+      vergadering: await leesVergadering(c),
+    }),
+  )
   return naWijziging(c, g.punt.nummer)
 })
 
