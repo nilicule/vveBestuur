@@ -10,8 +10,8 @@
     {
       "binding": "DB",
       "database_name": "vve-bestuursportaal",
-      // Vervang dit door het id uit `wrangler d1 create` (zie README). Lokaal niet nodig.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Geen geheim; hoort bij de remote database. Lokaal niet nodig.
+      "database_id": "3d8bc082-e4ae-4c98-9438-a56a6ef7ab1e",
       "migrations_dir": "migrations"
     }
   ],
