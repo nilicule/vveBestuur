@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono'
 import type { Child } from 'hono/jsx'
 import { HTTPException } from 'hono/http-exception'
-import { dagenTerug, toonDatum, toonDatumLang, vandaag } from '../../core/datum.ts'
+import { dagenTerug, isDatum, toonDatum, toonDatumLang, vandaag } from '../../core/datum.ts'
 import { leesFormulier } from '../../core/formulier.ts'
 import { Melding, pagina } from '../../core/layout.tsx'
 import type { Module } from '../../core/module.ts'
@@ -67,9 +67,6 @@ routes.get('/', lezen, async (c) =>
 )
 
 // --- Aanmaken, bewerken, verwijderen ----------------------------------------
-
-const isDatum = (d: string) =>
-  /^20\d\d-\d\d-\d\d$/.test(d) && new Date(`${d}T00:00:00Z`).toJSON()?.slice(0, 10) === d
 
 async function leesVergadering(c: C, huidig: Awaited<ReturnType<typeof q.aanwezigen>>, id?: number) {
   const invoer = await leesFormulier(c, 'datum', 'type', 'notities')

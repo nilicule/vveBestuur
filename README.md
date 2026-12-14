@@ -5,7 +5,8 @@ Workers en D1, binnen het free plan. Ontwerp en fasering staan in
 [`docs/superpowers/specs`](docs/superpowers/specs/2026-12-14-vve-bestuursportaal-design.md).
 
 Nu gebouwd: inloggen en gebruikersbeheer (stap 1), actiepunten met updates en toewijzen
-(stap 2), het dashboard met vergaderoverzicht (stap 3) en de vergaderingmodus (stap 4).
+(stap 2), het dashboard met vergaderoverzicht (stap 3), de vergaderingmodus (stap 4)
+en zoeken (stap 5).
 
 ## Lokaal starten
 
@@ -42,6 +43,9 @@ Seed en reset weigeren `--remote`.
 Een back-up bevat alleen data. Terugzetten: verwijder `.wrangler/state/v3/d1`, draai
 `npm run db:migrate:local` en daarna
 `npx wrangler d1 execute DB --local --file backups/<bestand>.sql`.
+
+Een volledige `wrangler d1 export` werkt niet door de zoekindex, ook niet met `--remote`.
+Geef daar net als `db:export:local` de tabellen mee met `--table` en gebruik `--no-schema`.
 
 ## Naar Cloudflare
 

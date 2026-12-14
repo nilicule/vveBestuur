@@ -22,6 +22,7 @@ const MATRIX: Record<string, readonly Rol[]> = {
   [`POST ${PUNT}/updates/:id{[0-9]+}/bewerken`]: bestuur,
   [`POST ${PUNT}/status`]: bestuur,
   [`POST ${PUNT}/eigenaren`]: bestuur,
+  'GET /zoeken': iedereen,
   'GET /vergaderingen': iedereen,
   'GET /vergaderingen/:id{[0-9]+}': iedereen,
   'GET /vergaderingen/nieuw': bestuur,

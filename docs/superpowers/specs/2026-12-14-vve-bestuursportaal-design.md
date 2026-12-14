@@ -44,7 +44,7 @@ Technische tijdstippen zijn unix-seconden (INTEGER), vergaderdatums `JJJJ-MM-DD`
   volgens het patroon van `action_item_updates`
 - `decisions`: datum, besluit, meeting_id
 - `alv_items`: datum, punt, afgehandeld, meeting_id
-- `search_index` (FTS5): type, ref_id, tekst. Datum en vergadering komen via een join,
+- `search_index` (FTS5): type, ref_id, titel, tekst. Datum en vergadering komen via een join,
   zodat ze niet verouderen. Insert-, update- en delete-triggers op elke brontabel.
 
 "Afgehandelde actiepunten" is een weergave op status afgerond, geen tabel.

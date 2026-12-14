@@ -8,6 +8,7 @@ import { haalRitmes, RamenUitleg } from '../actiepunten/ritme.tsx'
 import { SnelleActies, TaakRij } from '../actiepunten/views.tsx'
 import { alleVergaderingen } from '../vergaderingen/queries.ts'
 import { VergaderingLijst } from '../vergaderingen/views.tsx'
+import { ZoekVeld } from '../zoeken/views.tsx'
 
 const routes = new Hono<AppEnv>()
 
@@ -31,6 +32,10 @@ routes.get('/', vereist('portaal.lezen'), async (c) => {
   return pagina(
     c,
     'Mijn openstaande taken',
+    <>
+    <form action="/zoeken" role="search" class="zoekbalk">
+      <ZoekVeld />
+    </form>
     <div class="dashboard">
       <section aria-label="Taken">
         {punten.length === 0 ? (
@@ -71,7 +76,8 @@ routes.get('/', vereist('portaal.lezen'), async (c) => {
         )}
         <VergaderingLijst vergaderingen={vergaderingen} />
       </section>
-    </div>,
+    </div>
+    </>,
   )
 })
 

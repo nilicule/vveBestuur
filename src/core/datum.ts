@@ -15,3 +15,7 @@ export const toonDatum = (datum: string) => kort.format(new Date(`${datum}T12:00
 
 const lang = new Intl.DateTimeFormat('nl-NL', { timeZone: ZONE, dateStyle: 'long' })
 export const toonDatumLang = (datum: string) => lang.format(new Date(`${datum}T12:00:00Z`))
+
+/** Een bestaande datum als JJJJ-MM-DD. */
+export const isDatum = (d: string) =>
+  /^20\d\d-\d\d-\d\d$/.test(d) && new Date(`${d}T00:00:00Z`).toJSON()?.slice(0, 10) === d

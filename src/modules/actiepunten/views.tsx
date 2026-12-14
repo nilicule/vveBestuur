@@ -354,7 +354,7 @@ export const Detail = (p: {
             {p.updates.map((u) => {
               const datum = <time datetime={u.datum}>{toonDatum(u.datum)}</time>
               return (
-                <li class={u.soort === 'tekst' ? undefined : 'systeem'}>
+                <li id={`update-${u.id}`} class={u.soort === 'tekst' ? undefined : 'systeem'}>
                   <div>{u.meeting_id ? <a href={`/vergaderingen/${u.meeting_id}`}>{datum}</a> : datum}</div>
                   <div>
                     <Tekst tekst={u.tekst} nummers={p.nummers} />

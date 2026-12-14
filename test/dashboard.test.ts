@@ -113,7 +113,11 @@ describe('mijn taken', () => {
     await punt({ titel: 'Dak', eigenaar: id })
     const html = (await tekst(get('/', { cookie }))).split('<main')[1]!
     expect(html).toContain('Dak')
-    expect(html).not.toContain('<form')
+    expect(html).not.toContain('method="post"')
+    // Tegenproef: een bestuurslid krijgt die formulieren wel.
+    const b = await als('bestuur')
+    await punt({ titel: 'Lift', eigenaar: b.id })
+    expect((await tekst(get('/', { cookie: b.cookie }))).split('<main')[1]).toContain('method="post"')
   })
 })
 
