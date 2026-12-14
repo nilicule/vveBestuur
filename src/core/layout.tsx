@@ -30,7 +30,7 @@ export function pagina(
               <a class="merk" href="/">Bestuursportaal</a>
               <nav aria-label="Hoofdmenu">
                 {menu.map((m) => (
-                  <a href={m.href} aria-current={pad === m.href ? 'page' : undefined}>
+                  <a href={m.href} aria-current={pad === m.href || pad.startsWith(`${m.href}/`) ? 'page' : undefined}>
                     {m.label}
                   </a>
                 ))}
@@ -59,9 +59,3 @@ export const Melding = ({ soort = 'fout', children }: { soort?: 'fout' | 'ok'; c
     {children}
   </p>
 )
-
-const datumFormaat = new Intl.DateTimeFormat('nl-NL', {
-  dateStyle: 'medium',
-  timeZone: 'Europe/Amsterdam',
-})
-export const toonDatum = (unix: number) => datumFormaat.format(unix * 1000)

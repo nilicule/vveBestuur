@@ -51,3 +51,29 @@ th { font-size: .85rem; color: var(--zacht); }
 .melding.fout { color: var(--fout); }
 .melding.ok { color: var(--ok); }
 pre { overflow-x: auto; }
+
+/* Actiepunten */
+a.knop { display: inline-block; padding: .5rem .8rem; border-radius: 6px; background: var(--accent); color: var(--op-accent); font-weight: 600; text-decoration: none; }
+textarea { width: 100%; resize: vertical; }
+label input:not([type=checkbox]), label select { width: 100%; }
+label input, label select, label textarea { font-weight: 400; }
+.filters { display: grid; gap: .5rem; margin: 1rem 0 1.5rem; }
+.filternaam { width: 4.5rem; color: var(--zacht); font-size: .9rem; }
+.chip { padding: .2rem .65rem; border: 1px solid var(--lijn); border-radius: 99px; text-decoration: none; color: var(--tekst); background: var(--vlak); }
+.chip[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--op-accent); }
+.chip[aria-current] small { color: inherit; }
+.badge { white-space: nowrap; }
+.prio-1 { border-color: var(--fout); color: var(--fout); }
+.status-afgerond { color: var(--zacht); }
+.status-on_hold { border-style: dashed; }
+.laatste { color: var(--zacht); font-size: .9rem; overflow-wrap: anywhere; }
+.tekst { white-space: pre-line; overflow-wrap: anywhere; max-width: 70ch; }
+.kolommen { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 0 2rem; align-items: start; }
+@media (max-width: 50rem) { .kolommen { grid-template-columns: minmax(0, 1fr); } }
+fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: .25rem; }
+legend { font-weight: 600; padding: 0; margin-bottom: .25rem; }
+.vink { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+.tijdlijn { list-style: none; margin: 1.5rem 0; padding: 0 0 0 1.25rem; border-left: 2px solid var(--lijn); display: grid; gap: 1.25rem; }
+.wanneer { font-size: .9rem; color: var(--zacht); }
+.wanneer time { font-weight: 600; color: var(--tekst); }
+.systeem { font-size: .92rem; color: var(--zacht); font-style: italic; }

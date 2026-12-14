@@ -11,12 +11,16 @@ export const db = env.DB
 // Een keer rekenen is genoeg; de hash zelf wordt in wachtwoord.test.ts getest.
 const vasteHash = hashWachtwoord(WACHTWOORD)
 
+export type Formulier = Record<string, string | string[]>
 type Opties = {
   cookie?: string
-  form?: Record<string, string>
+  form?: Formulier
   headers?: Record<string, string>
   env?: Partial<Env>
 }
+
+const codeer = (form: Formulier = {}) =>
+  new URLSearchParams(Object.entries(form).flatMap(([k, v]) => [v].flat().map((w) => [k, w])))
 
 export async function vraag(methode: string, pad: string, o: Opties = {}): Promise<Response> {
   const headers = new Headers({
@@ -26,12 +30,12 @@ export async function vraag(methode: string, pad: string, o: Opties = {}): Promi
   })
   return app.request(
     ORIGIN + pad,
-    { method: methode, headers, body: methode === 'GET' ? undefined : new URLSearchParams(o.form) },
+    { method: methode, headers, body: methode === 'GET' ? undefined : codeer(o.form) },
     { ...env, ...o.env },
   )
 }
 export const get = (pad: string, o?: Opties) => vraag('GET', pad, o)
-export const post = (pad: string, form: Record<string, string> = {}, o?: Opties) =>
+export const post = (pad: string, form: Formulier = {}, o?: Opties) =>
   vraag('POST', pad, { ...o, form })
 
 export async function maakGebruiker(rol: Rol, email = `${rol}@test.local`, naam = `Test ${rol}`) {

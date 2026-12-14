@@ -15,6 +15,8 @@ export const ROL_LABELS: Record<Rol, string> = {
 const RECHTEN = {
   'portaal.lezen': ['admin', 'bestuur', 'lezer'],
   'gebruikers.beheren': ['admin'],
+  'actiepunten.schrijven': ['admin', 'bestuur'],
+  'actiepunten.toewijzen': ['admin', 'bestuur'],
 } as const satisfies Record<string, readonly Rol[]>
 
 export type Recht = keyof typeof RECHTEN

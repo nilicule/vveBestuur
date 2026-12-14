@@ -5,10 +5,23 @@ import { als, get, vraag } from './helpers.ts'
 
 const iedereen: readonly Rol[] = ROLLEN
 const admin: readonly Rol[] = ['admin']
+const bestuur: readonly Rol[] = ['admin', 'bestuur']
+const PUNT = '/actiepunten/:nummer{[0-9]+}'
 
 /** Elke route achter login, met wie erbij mag. Een nieuwe route hoort hier ook in. */
 const MATRIX: Record<string, readonly Rol[]> = {
   'GET /': iedereen,
+  'GET /actiepunten': iedereen,
+  'GET /actiepunten/nieuw': bestuur,
+  'POST /actiepunten/nieuw': bestuur,
+  [`GET ${PUNT}`]: iedereen,
+  [`GET ${PUNT}/bewerken`]: bestuur,
+  [`POST ${PUNT}/bewerken`]: bestuur,
+  [`POST ${PUNT}/updates`]: bestuur,
+  [`GET ${PUNT}/updates/:id{[0-9]+}/bewerken`]: bestuur,
+  [`POST ${PUNT}/updates/:id{[0-9]+}/bewerken`]: bestuur,
+  [`POST ${PUNT}/status`]: bestuur,
+  [`POST ${PUNT}/eigenaren`]: bestuur,
   'GET /gebruikers': admin,
   'POST /gebruikers/uitnodigen': admin,
   'POST /gebruikers/:id{[0-9]+}/reset': admin,
@@ -20,7 +33,7 @@ const OPENBAAR = ['GET /login', 'POST /login', 'POST /logout', 'GET /invite/:tok
 
 const splits = (route: string) => {
   const [methode, pad] = route.split(' ') as [string, string]
-  return { methode, pad: pad.replace(/:id\{[^/]+\}/g, '999') }
+  return { methode, pad: pad.replace(/:\w+\{[^/]+\}/g, '999') }
 }
 
 describe('permissiematrix', () => {

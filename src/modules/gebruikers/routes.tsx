@@ -1,7 +1,8 @@
 import { Hono, type Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { isEmail, leesFormulier, normaliseerEmail } from '../../core/formulier.ts'
-import { Melding, pagina, toonDatum } from '../../core/layout.tsx'
+import { toonTijdstip } from '../../core/datum.ts'
+import { Melding, pagina } from '../../core/layout.tsx'
 import type { Module } from '../../core/module.ts'
 import { isRol, ROL_LABELS, ROLLEN, vereist, type Rol } from '../../core/permissies.ts'
 import type { AppEnv } from '../../core/types.ts'
@@ -110,7 +111,7 @@ async function toon(
               <li class="rij">
                 <span>
                   {i.email} · {i.soort === 'reset' ? 'wachtwoord-reset' : `uitnodiging als ${ROL_LABELS[i.rol!]}`}{' '}
-                  · geldig tot {toonDatum(i.expires_at)}
+                  · geldig tot {toonTijdstip(i.expires_at)}
                 </span>
                 <form method="post" action={`/gebruikers/links/${i.id}/intrekken`}>
                   <button class="stil">Intrekken</button>

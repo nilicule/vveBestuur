@@ -2,7 +2,9 @@
 import type { Rol } from '../src/core/permissies.ts'
 import { hashToken, nieuwToken } from '../src/core/tokens.ts'
 import { hashWachtwoord } from '../src/core/wachtwoord.ts'
+import { vandaag } from '../src/core/datum.ts'
 import { alleenLokaal, query, sql, stop, voerUit } from './lib.ts'
+import { PUNTEN, VERGADERINGEN } from './seed-data.ts'
 
 alleenLokaal('db:seed:local')
 
@@ -32,6 +34,47 @@ regels.push(
    VALUES (${sql(await hashToken(token))}, 'uitnodiging', 'nieuw@test.local', 'lezer',
      (SELECT id FROM users WHERE email = 'admin@test.local'), unixepoch() + 7 * 86400);`,
 )
+
+const userId = (naam: string) => {
+  const g = GEBRUIKERS.find((x) => x.email === `${naam}@test.local`)
+  return g && `(SELECT id FROM users WHERE email = ${sql(g.email)})`
+}
+const naamVan = (wie: string) => GEBRUIKERS.find((g) => g.email === `${wie}@test.local`)?.naam ?? wie
+// Een account of een vrije naam, als kolommen (user_id, naam_vrij).
+const persoon = (wie: string) => (userId(wie) ? `${userId(wie)}, NULL` : `NULL, ${sql(wie)}`)
+
+const nu = new Date()
+const datums = new Map<number, string>()
+for (const v of VERGADERINGEN) {
+  const datum = vandaag(new Date(Date.UTC(nu.getUTCFullYear(), nu.getUTCMonth() - v.maandenTerug, 10, 12)))
+  datums.set(v.id, datum)
+  regels.push(`INSERT INTO meetings (id, datum, type) VALUES (${v.id}, ${sql(datum)}, ${sql(v.type)});`)
+  for (const wie of v.aanwezig)
+    regels.push(
+      `INSERT INTO meeting_attendees (meeting_id, user_id, naam_vrij) VALUES (${v.id}, ${persoon(wie)});`,
+    )
+}
+
+for (const p of PUNTEN) {
+  const afgesloten = p.klaar ? datums.get(p.klaar)! : null
+  regels.push(
+    `INSERT INTO action_items (nummer, titel, beschrijving, prio, status, created_at, closed_at)
+     VALUES (${[p.nummer, p.titel, p.beschrijving ?? '', p.prio, p.status ?? 'open', datums.get(p.sinds)!, afgesloten].map(sql).join(', ')});`,
+  )
+  const punt = `(SELECT id FROM action_items WHERE nummer = ${p.nummer})`
+  const update = (vergadering: number, soort: string, tekst: string) =>
+    regels.push(
+      `INSERT INTO action_item_updates (action_item_id, meeting_id, datum, soort, tekst, auteur_id)
+       VALUES (${punt}, ${vergadering}, ${[datums.get(vergadering)!, soort, tekst].map(sql).join(', ')}, ${userId('admin')});`,
+    )
+  for (const wie of p.wie)
+    regels.push(
+      `INSERT INTO action_item_owners (action_item_id, user_id, naam_vrij) VALUES (${punt}, ${persoon(wie)});`,
+    )
+  if (p.wie.length) update(p.sinds, 'toewijzing', `Toegewezen aan ${p.wie.map(naamVan).join(', ')}.`)
+  for (const [vergadering, tekst] of p.updates) update(vergadering, 'tekst', tekst)
+  if (p.klaar) update(p.klaar, 'status', 'Status gewijzigd van Open naar Afgerond.')
+}
 voerUit(regels.join('\n'), '--local')
 
 console.log('\n✓ Testdata geladen. Inloggen kan met:\n')

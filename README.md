@@ -4,7 +4,8 @@ Actiepunten, vergaderingen en besluiten van het VvE-bestuur. Draait op Cloudflar
 Workers en D1, binnen het free plan. Ontwerp en fasering staan in
 [`docs/superpowers/specs`](docs/superpowers/specs/2026-12-14-vve-bestuursportaal-design.md).
 
-Nu gebouwd: stap 1 (inloggen, uitnodigen, gebruikersbeheer).
+Nu gebouwd: stap 1 (inloggen, uitnodigen, gebruikersbeheer) en stap 2 (actiepunten,
+updates, toewijzen).
 
 ## Lokaal starten
 

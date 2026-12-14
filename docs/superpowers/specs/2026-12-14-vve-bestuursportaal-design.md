@@ -36,7 +36,7 @@ Technische tijdstippen zijn unix-seconden (INTEGER), vergaderdatums `JJJJ-MM-DD`
 - `meetings`: datum, type (bestuur/ALV), notities
 - `meeting_attendees`: meeting_id, user_id of naam_vrij (CHECK: precies een van beide)
 - `action_items`: nummer (uniek), titel, beschrijving, prio (1/2), status
-  (open/on_hold/afgerond), created_at, closed_at
+  (open/on_hold/afgerond), created_at en closed_at (datums, vanwege de import)
 - `action_item_owners`: action_item_id, user_id of naam_vrij (zelfde CHECK)
 - `action_item_updates`: action_item_id, meeting_id NULL, datum, tekst, auteur_id,
   soort (tekst/toewijzing/status)
@@ -61,7 +61,8 @@ Technische tijdstippen zijn unix-seconden (INTEGER), vergaderdatums `JJJJ-MM-DD`
   Dat telt ook als een query voor de limiet van 50 per request.
 - `ENVIRONMENT` staat standaard op `production`; alleen `.dev.vars` maakt er
   `development` van.
-- Nummer van een actiepunt: hoogste + 1, handmatig te wijzigen (nodig voor de import).
+- Nummer van een actiepunt: altijd automatisch, hoogste + 1. Het staat op de achtergrond
+  (URL, verwijzingen zoals "zie #16"); alleen de Word-import neemt bestaande nummers over.
 - Badge "ligt stil": geen handgeschreven update in de laatste 2 bestuursvergaderingen
   sinds het punt bestaat. Toewijzing en statuswijziging tellen niet.
 - Zoekinvoer wordt per term tussen aanhalingstekens gezet voor `MATCH`; de markering

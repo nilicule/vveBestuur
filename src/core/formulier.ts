@@ -11,6 +11,12 @@ export async function leesFormulier<K extends string>(
   ) as Record<K, string>
 }
 
+/** Leest een veld dat vaker kan voorkomen, zoals een groep vinkjes. */
+export async function leesLijst(c: Context, veld: string): Promise<string[]> {
+  const waarde = (await c.req.parseBody({ all: true }))[veld]
+  return [waarde ?? []].flat().filter((w): w is string => typeof w === 'string')
+}
+
 export const normaliseerEmail = (email: string) => email.trim().toLowerCase()
 export const isEmail = (email: string) =>
   email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
