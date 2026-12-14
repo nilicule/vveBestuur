@@ -13,6 +13,7 @@ import {
   type Verdeling,
   type Vergadering,
 } from './queries.ts'
+import { Ramen, RamenUitleg, StilBadge, type Ritme } from './ritme.tsx'
 import { Tekst, type Nummers } from './verwijzingen.tsx'
 
 export const StatusBadge = ({ status }: { status: Status }) => (
@@ -39,88 +40,102 @@ const Chip = ({ href, aan, children }: { href: string; aan: boolean; children: C
   </a>
 )
 
+/** Een taak als lijstregel, met optioneel een blok snelle acties eronder. */
+export const TaakRij = (p: {
+  punt: LijstRij
+  ritme: Ritme
+  toonEigenaren?: boolean
+  children?: Child
+}) => (
+  <li class="taak">
+    <div>
+      <h3>
+        <a href={`/actiepunten/${p.punt.nummer}`}>{p.punt.titel}</a>
+      </h3>
+      <div class="laatste">
+        {p.punt.laatste_tekst ? (
+          <>
+            <time datetime={p.punt.laatste_datum!}>{toonDatum(p.punt.laatste_datum!)}</time>{' '}
+            {p.punt.laatste_tekst.split('\n')[0]}
+          </>
+        ) : (
+          'Nog geen updates'
+        )}
+      </div>
+      <div class="labels">
+        {p.toonEigenaren && <span class="eigenaren">{p.punt.eigenaren ?? 'Niemand toegewezen'}</span>}
+        {p.punt.prio === 1 && <PrioBadge prio={1} />}
+        {p.punt.status !== 'open' && <StatusBadge status={p.punt.status} />}
+        <StilBadge punt={p.punt} ritme={p.ritme} />
+      </div>
+    </div>
+    {p.punt.status !== 'afgerond' && <Ramen ritme={p.ritme} />}
+    {p.children}
+  </li>
+)
+
 export const Overzicht = (p: {
   punten: LijstRij[]
   verdeling: Verdeling[]
   filter: Filter
+  ritmeVan: (punt: LijstRij) => Ritme
   magSchrijven: boolean
 }) => (
   <>
     {p.magSchrijven && (
-      <p>
-        <a class="knop" href="/actiepunten/nieuw">
-          Nieuw actiepunt
-        </a>
-      </p>
+      <a class="knop" href="/actiepunten/nieuw">
+        Nieuw actiepunt
+      </a>
     )}
     <nav class="filters" aria-label="Filters">
       <div class="rij">
-        <span class="filternaam">Persoon</span>
-        <Chip href={filterUrl(p.filter, { eigenaar: '' })} aan={!p.filter.eigenaar}>
-          Iedereen
-        </Chip>
-        {p.verdeling.map((v) => (
-          <Chip
-            href={filterUrl(p.filter, { eigenaar: v.sleutel })}
-            aan={p.filter.eigenaar === v.sleutel}
-          >
-            {v.naam} <small>{v.aantal}</small>
+        <span class="filternaam">Wie</span>
+        <div class="keuzes">
+          <Chip href={filterUrl(p.filter, { eigenaar: '' })} aan={!p.filter.eigenaar}>
+            Iedereen
           </Chip>
-        ))}
+          {p.verdeling.map((v) => (
+            <Chip
+              href={filterUrl(p.filter, { eigenaar: v.sleutel })}
+              aan={p.filter.eigenaar === v.sleutel}
+            >
+              {v.naam} <small>{v.aantal}</small>
+            </Chip>
+          ))}
+        </div>
       </div>
       <div class="rij">
         <span class="filternaam">Status</span>
-        {(['lopend', ...STATUSSEN, 'alle'] as const).map((s) => (
-          <Chip href={filterUrl(p.filter, { status: s })} aan={p.filter.status === s}>
-            {s === 'lopend' ? 'Niet afgerond' : s === 'alle' ? 'Alle' : STATUS_LABELS[s]}
-          </Chip>
-        ))}
+        <div class="keuzes">
+          {(['lopend', ...STATUSSEN, 'alle'] as const).map((s) => (
+            <Chip href={filterUrl(p.filter, { status: s })} aan={p.filter.status === s}>
+              {s === 'lopend' ? 'Niet afgerond' : s === 'alle' ? 'Alle' : STATUS_LABELS[s]}
+            </Chip>
+          ))}
+        </div>
       </div>
       <div class="rij">
         <span class="filternaam">Prio</span>
-        {([null, 1, 2] as const).map((n) => (
-          <Chip href={filterUrl(p.filter, { prio: n })} aan={p.filter.prio === n}>
-            {n ?? 'Alle'}
-          </Chip>
-        ))}
+        <div class="keuzes">
+          {([null, 1, 2] as const).map((n) => (
+            <Chip href={filterUrl(p.filter, { prio: n })} aan={p.filter.prio === n}>
+              {n ?? 'Alle'}
+            </Chip>
+          ))}
+        </div>
       </div>
     </nav>
     {p.punten.length === 0 ? (
-      <p>Geen actiepunten met deze filters.</p>
+      <p class="leeg">Geen actiepunten met deze filters.</p>
     ) : (
-      <div class="tabel">
-        <table>
-          <thead>
-            <tr>
-              <th>Actiepunt</th>
-              <th>Wie</th>
-              <th>Prio</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {p.punten.map((a) => (
-              <tr>
-                <td>
-                  <a href={`/actiepunten/${a.nummer}`}>{a.titel}</a>
-                  <div class="laatste">
-                    {a.laatste_tekst
-                      ? `${toonDatum(a.laatste_datum!)}: ${a.laatste_tekst.split('\n')[0]}`
-                      : 'Nog geen updates'}
-                  </div>
-                </td>
-                <td>{a.eigenaren ?? <small>niemand</small>}</td>
-                <td>
-                  <PrioBadge prio={a.prio} />
-                </td>
-                <td>
-                  <StatusBadge status={a.status} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <>
+        <ul class="lijstvlak">
+          {p.punten.map((a) => (
+            <TaakRij punt={a} ritme={p.ritmeVan(a)} toonEigenaren />
+          ))}
+        </ul>
+        <RamenUitleg />
+      </>
     )}
   </>
 )
@@ -146,7 +161,7 @@ const EigenarenKeuze = (p: { gebruikers: Persoon[]; huidig: Eigenaar[]; gekozen:
         ))}
       </fieldset>
       <label>
-        Iemand anders <small>meerdere namen scheiden met een komma</small>
+        Iemand anders <small>Scheid meerdere namen met een komma</small>
         <input name="vrij" value={p.gekozen.vrij} maxlength={500} />
       </label>
     </>
@@ -160,7 +175,7 @@ const VergaderingKeuze = (p: { vergaderingen: Vergadering[]; gekozen?: string })
       <option value="">Geen (datum van vandaag)</option>
       {p.vergaderingen.map((v) => (
         <option value={v.id} selected={String(v.id) === p.gekozen}>
-          {toonDatum(v.datum)} · {v.type === 'alv' ? 'ALV' : 'bestuur'}
+          {toonDatum(v.datum)} ({v.type === 'alv' ? 'ALV' : 'bestuur'})
         </option>
       ))}
     </select>
@@ -218,6 +233,65 @@ export const UpdateFormulier = (p: { tekst: string; terug: string }) => (
   </form>
 )
 
+// --- Snelle acties (dashboard) ----------------------------------------------
+
+const StatusKeuze = ({ status }: { status: Status }) => (
+  <label>
+    Status
+    <select name="status">
+      {STATUSSEN.map((s) => (
+        <option value={s} selected={s === status}>
+          {STATUS_LABELS[s]}
+        </option>
+      ))}
+    </select>
+  </label>
+)
+
+const huidigeKeuze = (eigenaren: Eigenaar[]): Gekozen => ({
+  ids: eigenaren.flatMap((e) => e.user_id ?? []),
+  vrij: eigenaren.filter((e) => e.user_id === null).map((e) => e.naam).join(', '),
+})
+
+export const SnelleActies = (p: {
+  punt: Actiepunt
+  eigenaren: Eigenaar[]
+  gebruikers: Persoon[]
+  terug: string
+}) => {
+  const basis = `/actiepunten/${p.punt.nummer}`
+  const Terug = () => <input type="hidden" name="terug" value={p.terug} />
+  return (
+    <details class="snel" name="snel">
+      <summary>Bijwerken</summary>
+      <div class="snelvak">
+        <form method="post" action={`${basis}/updates`}>
+          <Terug />
+          <label>
+            Nieuwe update
+            <textarea name="tekst" rows={4} maxlength={10000} required />
+          </label>
+          <button>Update toevoegen</button>
+        </form>
+        <form method="post" action={`${basis}/status`}>
+          <Terug />
+          <StatusKeuze status={p.punt.status} />
+          <button class="stil">Status opslaan</button>
+        </form>
+        <form method="post" action={`${basis}/eigenaren`}>
+          <Terug />
+          <EigenarenKeuze
+            gebruikers={p.gebruikers}
+            huidig={p.eigenaren}
+            gekozen={huidigeKeuze(p.eigenaren)}
+          />
+          <button class="stil">Toewijzen</button>
+        </form>
+      </div>
+    </details>
+  )
+}
+
 // --- Detail -----------------------------------------------------------------
 
 /** Ingevulde waarden die na een fout terug in het formulier moeten. */
@@ -227,6 +301,7 @@ export const Detail = (p: {
   punt: Actiepunt
   eigenaren: Eigenaar[]
   updates: Update[]
+  ritme: Ritme
   gebruikers: Persoon[]
   vergaderingen: Vergadering[]
   nummers: Nummers
@@ -235,24 +310,22 @@ export const Detail = (p: {
   concept: Concept
 }) => {
   const basis = `/actiepunten/${p.punt.nummer}`
-  const gekozen = p.concept.gekozen ?? {
-    ids: p.eigenaren.flatMap((e) => e.user_id ?? []),
-    vrij: p.eigenaren.filter((e) => e.user_id === null).map((e) => e.naam).join(', '),
-  }
+  const gekozen = p.concept.gekozen ?? huidigeKeuze(p.eigenaren)
   return (
     <>
-      <p class="rij">
+      <div class="feiten">
         <PrioBadge prio={p.punt.prio} />
         <StatusBadge status={p.punt.status} />
+        <StilBadge punt={p.punt} ritme={p.ritme} />
         <span>
           {p.eigenaren.length
             ? p.eigenaren.map((e) => e.naam + (e.actief ? '' : ' (gedeactiveerd)')).join(', ')
-            : 'Nog niet toegewezen'}
+            : 'Niemand toegewezen'}
         </span>
-        {p.punt.closed_at && <small>afgesloten op {toonDatum(p.punt.closed_at)}</small>}
+        {p.punt.closed_at && <small>Afgesloten op {toonDatum(p.punt.closed_at)}</small>}
         {p.magSchrijven && <a href={`${basis}/bewerken`}>Bewerken</a>}
         <small title="Verwijs in een tekst naar dit punt met #nummer">#{p.punt.nummer}</small>
-      </p>
+      </div>
       {p.punt.beschrijving && <Tekst tekst={p.punt.beschrijving} nummers={p.nummers} />}
 
       <div class={p.magSchrijven ? 'kolommen' : undefined}>
@@ -267,69 +340,58 @@ export const Detail = (p: {
                 </textarea>
               </label>
               <VergaderingKeuze vergaderingen={p.vergaderingen} gekozen={p.concept.vergadering} />
-              <button>Toevoegen</button>
+              <button>Update toevoegen</button>
             </form>
           )}
-          {p.updates.length === 0 && <p>Nog geen updates.</p>}
+          {p.updates.length === 0 && <p class="leeg">Nog geen updates.</p>}
           <ol class="tijdlijn">
-            {p.updates.map((u) => (
-              <li class={u.soort === 'tekst' ? undefined : 'systeem'}>
-                <div class="wanneer">
-                  <time datetime={u.datum}>{toonDatum(u.datum)}</time>
-                  {u.meeting_id && (u.meeting_type === 'alv' ? ' · ALV' : ' · bestuursvergadering')}
-                  {u.auteur && ` · ${u.auteur}`}
-                  {p.magSchrijven && u.soort === 'tekst' && (
-                    <>
-                      {' · '}
-                      <a href={`${basis}/updates/${u.id}/bewerken`}>bewerken</a>
-                    </>
-                  )}
-                </div>
-                <Tekst tekst={u.tekst} nummers={p.nummers} />
-              </li>
-            ))}
+            {p.updates.map((u) => {
+              const datum = <time datetime={u.datum}>{toonDatum(u.datum)}</time>
+              return (
+                <li class={u.soort === 'tekst' ? undefined : 'systeem'}>
+                  <div>{u.meeting_id ? <a href={`/vergaderingen/${u.meeting_id}`}>{datum}</a> : datum}</div>
+                  <div>
+                    <Tekst tekst={u.tekst} nummers={p.nummers} />
+                    <div class="door">
+                      {u.auteur && <span>{u.auteur}</span>}
+                      {u.meeting_type === 'alv' && <span>ALV</span>}
+                      {p.magSchrijven && u.soort === 'tekst' && (
+                        <a href={`${basis}/updates/${u.id}/bewerken`}>Bewerken</a>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
           </ol>
         </section>
 
         {p.magSchrijven && (
           <aside>
-            <h2>Status</h2>
             <form method="post" action={`${basis}/status`} class="kaart">
+              <StatusKeuze status={p.punt.status} />
               <label>
-                Status
-                <select name="status">
-                  {STATUSSEN.map((s) => (
-                    <option value={s} selected={s === p.punt.status}>
-                      {STATUS_LABELS[s]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Toelichting <small>mag leeg</small>
-                <input name="toelichting" maxlength={2000} />
+                Toelichting
+                <input name="toelichting" maxlength={2000} placeholder="Mag leeg blijven" />
               </label>
               <VergaderingKeuze vergaderingen={p.vergaderingen} />
               <button>Status opslaan</button>
             </form>
             {p.magToewijzen && (
-              <>
-                <h2>Toewijzen</h2>
-                <form method="post" action={`${basis}/eigenaren`} class="kaart">
-                  <EigenarenKeuze gebruikers={p.gebruikers} huidig={p.eigenaren} gekozen={gekozen} />
-                  <label>
-                    Toelichting <small>mag leeg</small>
-                    <input
-                      name="toelichting"
-                      value={p.concept.toelichting ?? ''}
-                      maxlength={2000}
-                      placeholder="Overgenomen van…"
-                    />
-                  </label>
-                  <VergaderingKeuze vergaderingen={p.vergaderingen} />
-                  <button>Toewijzen</button>
-                </form>
-              </>
+              <form method="post" action={`${basis}/eigenaren`} class="kaart">
+                <EigenarenKeuze gebruikers={p.gebruikers} huidig={p.eigenaren} gekozen={gekozen} />
+                <label>
+                  Toelichting
+                  <input
+                    name="toelichting"
+                    value={p.concept.toelichting ?? ''}
+                    maxlength={2000}
+                    placeholder="Bijvoorbeeld: overgenomen van…"
+                  />
+                </label>
+                <VergaderingKeuze vergaderingen={p.vergaderingen} />
+                <button>Toewijzen</button>
+              </form>
             )}
           </aside>
         )}

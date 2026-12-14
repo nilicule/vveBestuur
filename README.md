@@ -4,8 +4,8 @@ Actiepunten, vergaderingen en besluiten van het VvE-bestuur. Draait op Cloudflar
 Workers en D1, binnen het free plan. Ontwerp en fasering staan in
 [`docs/superpowers/specs`](docs/superpowers/specs/2026-12-14-vve-bestuursportaal-design.md).
 
-Nu gebouwd: stap 1 (inloggen, uitnodigen, gebruikersbeheer) en stap 2 (actiepunten,
-updates, toewijzen).
+Nu gebouwd: inloggen en gebruikersbeheer (stap 1), actiepunten met updates en toewijzen
+(stap 2), en het dashboard met vergaderoverzicht (stap 3).
 
 ## Lokaal starten
 
@@ -20,8 +20,8 @@ npm run dev
 ```
 
 Open http://localhost:8787 en log in met `admin@test.local` / `admin-test-1234`.
-`db:reset:local` toont ook de andere testaccounts en een uitnodigingslink om te proberen.
-Stop `npm run dev` voordat je de database reset.
+`npm run dev` toont bij het starten alle testaccounts; `db:reset:local` geeft ook een
+uitnodigingslink om te proberen.
 
 ## Commando's
 
@@ -72,6 +72,7 @@ Er zijn op dit moment geen secrets nodig. Komt er een bij: `npx wrangler secret 
 - `src/core`: login, sessies, rechten, CSRF, audit, layout
 - `src/modules`: een map per onderdeel, geregistreerd in `src/modules/index.ts`
 - `src/core/permissies.ts`: de enige plek waar staat welke rol wat mag
+- `public`: stijl, thema en zelf gehoste lettertypen (SIL Open Font License)
 - `migrations`, `scripts`, `test`
 
 Voeg je een route toe, zet die dan ook in de matrix in `test/permissies.test.ts`;

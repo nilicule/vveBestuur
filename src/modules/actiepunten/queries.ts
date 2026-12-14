@@ -117,6 +117,21 @@ export async function zoek(db: D1Database, nummer: number) {
   return gevonden ? { punt: gevonden, eigenaren: rijen<Eigenaar>(eigenaren) } : null
 }
 
+/** Eigenaren van alle punten van een gebruiker, voor de snelle acties op het dashboard. */
+export async function eigenarenPerPunt(db: D1Database, userId: number) {
+  const { results } = await db
+    .prepare(
+      `SELECT o.action_item_id AS punt_id, o.user_id, COALESCE(u.naam, o.naam_vrij) AS naam,
+              COALESCE(u.actief, 1) AS actief
+       FROM action_item_owners o LEFT JOIN users u ON u.id = o.user_id
+       WHERE o.action_item_id IN (SELECT action_item_id FROM action_item_owners WHERE user_id = ?)
+       ORDER BY o.user_id IS NULL, naam COLLATE NOCASE`,
+    )
+    .bind(userId)
+    .all<Eigenaar & { punt_id: number }>()
+  return Map.groupBy(results, (e) => e.punt_id)
+}
+
 /** Alles wat de formulieren nodig hebben. */
 export async function keuzes(db: D1Database) {
   const [gebruikers, vergaderingen, punten] = await db.batch([

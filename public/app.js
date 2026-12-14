@@ -1,3 +1,15 @@
+// Thema: de server leest de cookie, hier hoeven we hem alleen te zetten.
+const thema = document.querySelector('.thema')
+if (thema) {
+  thema.hidden = false
+  thema.addEventListener('change', (e) => {
+    const keuze = e.target.value
+    const veilig = location.protocol === 'https:' ? '; Secure' : ''
+    document.cookie = `thema=${keuze}; Path=/; Max-Age=31536000; SameSite=Lax${veilig}`
+    document.documentElement.dataset.thema = keuze
+  })
+}
+
 document.addEventListener('click', async (e) => {
   const knop = e.target.closest('[data-kopieer]')
   if (!knop) return

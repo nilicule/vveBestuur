@@ -9,3 +9,6 @@ export const vandaag = (nu = new Date()) => iso.format(nu)
 export const toonTijdstip = (unix: number) => kort.format(unix * 1000)
 // Midden op de dag, zodat de tijdzone de datum niet kan verschuiven.
 export const toonDatum = (datum: string) => kort.format(new Date(`${datum}T12:00:00Z`))
+
+const lang = new Intl.DateTimeFormat('nl-NL', { timeZone: ZONE, dateStyle: 'long' })
+export const toonDatumLang = (datum: string) => lang.format(new Date(`${datum}T12:00:00Z`))

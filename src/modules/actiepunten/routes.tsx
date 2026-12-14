@@ -6,6 +6,7 @@ import type { Module } from '../../core/module.ts'
 import { mag, vereist } from '../../core/permissies.ts'
 import type { AppEnv } from '../../core/types.ts'
 import * as q from './queries.ts'
+import { haalRitmes } from './ritme.tsx'
 import {
   Detail,
   Overzicht,
@@ -26,6 +27,10 @@ const PUNT = '/:nummer{[0-9]+}'
 const routes = new Hono<AppEnv>()
 const ik = (c: C) => c.get('gebruiker')!
 const naarPunt = (c: C, nummer: number) => c.redirect(`/actiepunten/${nummer}`, 303)
+
+/** Snelle acties op het dashboard keren daar terug. Alleen dat ene pad, dus geen open redirect. */
+const naWijziging = async (c: C, nummer: number) =>
+  (await leesFormulier(c, 'terug')).terug === '/' ? c.redirect('/', 303) : naarPunt(c, nummer)
 
 // --- Invoer lezen en controleren --------------------------------------------
 
@@ -97,12 +102,17 @@ routes.get('/', lezen, async (c) => {
     status: q.isStatus(status) || status === 'alle' ? status : 'lopend',
     prio: prio === '1' ? 1 : prio === '2' ? 2 : null,
   }
+  const [gegevens, ritmeVan] = await Promise.all([
+    q.lijst(c.env.DB, filter),
+    haalRitmes(c.env.DB),
+  ])
   return pagina(
     c,
     filter.status === 'lopend' ? 'Alle open taken' : 'Actiepunten',
     <Overzicht
-      {...await q.lijst(c.env.DB, filter)}
+      {...gegevens}
       filter={filter}
+      ritmeVan={ritmeVan}
       magSchrijven={mag(ik(c).rol, 'actiepunten.schrijven')}
     />,
   )
@@ -168,8 +178,9 @@ routes.post(`${PUNT}/bewerken`, schrijven, async (c) => {
 type Gevonden = Awaited<ReturnType<typeof puntUitPad>>
 
 async function detailPagina(c: C, g: Gevonden, fout?: string, concept: Concept = {}) {
-  const [keuzes, updates] = await Promise.all([
+  const [keuzes, ritmeVan, updates] = await Promise.all([
     q.keuzes(c.env.DB),
+    haalRitmes(c.env.DB),
     q.tijdlijn(c.env.DB, g.punt.id),
   ])
   const { rol } = ik(c)
@@ -182,6 +193,7 @@ async function detailPagina(c: C, g: Gevonden, fout?: string, concept: Concept =
         {...g}
         {...keuzes}
         updates={updates}
+        ritme={ritmeVan(g.punt)}
         magSchrijven={mag(rol, 'actiepunten.schrijven')}
         magToewijzen={mag(rol, 'actiepunten.toewijzen')}
         concept={concept}
@@ -200,7 +212,7 @@ routes.post(`${PUNT}/updates`, schrijven, async (c) => {
   const fout = (!tekst && 'Vul een tekst in.') || tekstTeLang(tekst)
   if (fout) return detailPagina(c, g, fout, f)
   await q.voegUpdateToe(c.env.DB, ik(c).id, g.punt, tekst, await leesVergadering(c))
-  return naarPunt(c, g.punt.nummer)
+  return naWijziging(c, g.punt.nummer)
 })
 
 async function updateUitPad(c: C) {
@@ -247,7 +259,7 @@ routes.post(`${PUNT}/status`, schrijven, async (c) => {
     toelichting: await leesToelichting(c),
     vergadering: await leesVergadering(c),
   })
-  return naarPunt(c, g.punt.nummer)
+  return naWijziging(c, g.punt.nummer)
 })
 
 routes.post(`${PUNT}/eigenaren`, toewijzen, async (c) => {
@@ -260,7 +272,7 @@ routes.post(`${PUNT}/eigenaren`, toewijzen, async (c) => {
     toelichting,
     vergadering: await leesVergadering(c),
   })
-  return naarPunt(c, g.punt.nummer)
+  return naWijziging(c, g.punt.nummer)
 })
 
 export const actiepunten: Module = {

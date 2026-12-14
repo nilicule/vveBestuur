@@ -1,4 +1,18 @@
+import type { Rol } from '../src/core/permissies.ts'
+
 // Verzonnen voorbeelddata. Geen echte VvE-gegevens in dit bestand zetten: de repo is openbaar.
+
+/** Testaccounts; bestaan alleen in de lokale database. */
+export const GEBRUIKERS: { email: string; naam: string; rol: Rol; wachtwoord: string }[] = [
+  { email: 'admin@test.local', naam: 'Anna de Beheer', rol: 'admin', wachtwoord: 'admin-test-1234' },
+  { email: 'bestuur1@test.local', naam: 'Bram Voorbeeld', rol: 'bestuur', wachtwoord: 'bestuur1-test-1234' },
+  { email: 'bestuur2@test.local', naam: 'Carla Proef', rol: 'bestuur', wachtwoord: 'bestuur2-test-1234' },
+  { email: 'lezer@test.local', naam: 'Dirk Lezer', rol: 'lezer', wachtwoord: 'lezer-test-1234' },
+]
+
+export function toonAccounts() {
+  for (const g of GEBRUIKERS) console.log(`  ${g.email.padEnd(22)} ${g.wachtwoord}`)
+}
 
 /** Maanden geleden -> vergadering. Alles is relatief aan vandaag, zodat de data vers blijft. */
 export const VERGADERINGEN = [

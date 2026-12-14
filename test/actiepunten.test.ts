@@ -255,7 +255,7 @@ describe('overzicht', () => {
     for (const [datum, t] of [['2026-05-12', 'Van mei'], ['2026-02-10', 'Van februari']] as const)
       await post('/actiepunten/1/updates', { tekst: t, vergadering: String(await maakVergadering(datum)) }, { cookie })
     const html = await tekst(get('/actiepunten', { cookie }))
-    expect(html).toContain('12 mei 2026: Van mei')
+    expect(html).toContain('12 mei 2026</time> Van mei')
     expect(html).not.toContain('Van februari')
   })
 

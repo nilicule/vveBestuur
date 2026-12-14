@@ -110,8 +110,11 @@ async function toon(
             {invites.map((i) => (
               <li class="rij">
                 <span>
-                  {i.email} · {i.soort === 'reset' ? 'wachtwoord-reset' : `uitnodiging als ${ROL_LABELS[i.rol!]}`}{' '}
-                  · geldig tot {toonTijdstip(i.expires_at)}
+                  {i.email}{' '}
+                  <small>
+                    {i.soort === 'reset' ? 'Wachtwoord-reset' : `Uitnodiging als ${ROL_LABELS[i.rol!]}`},
+                    geldig tot {toonTijdstip(i.expires_at)}
+                  </small>
                 </span>
                 <form method="post" action={`/gebruikers/links/${i.id}/intrekken`}>
                   <button class="stil">Intrekken</button>
