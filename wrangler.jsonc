@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vve-bestuursportaal",
+  "main": "src/index.tsx",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  // Veilig als standaard: alleen .dev.vars maakt hier lokaal "development" van.
+  "vars": { "ENVIRONMENT": "production" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vve-bestuursportaal",
+      // Vervang dit door het id uit `wrangler d1 create` (zie README). Lokaal niet nodig.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": { "enabled": true, "traces": { "enabled": true } }
+}
