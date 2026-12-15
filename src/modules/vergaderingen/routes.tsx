@@ -3,7 +3,7 @@ import type { Child } from 'hono/jsx'
 import { HTTPException } from 'hono/http-exception'
 import { dagenTerug, isDatum, toonDatum, toonDatumLang, vandaag } from '../../core/datum.ts'
 import { leesFormulier } from '../../core/formulier.ts'
-import { Melding, pagina } from '../../core/layout.tsx'
+import { afdruk, Melding, pagina } from '../../core/layout.tsx'
 import type { Module } from '../../core/module.ts'
 import { mag, vereist } from '../../core/permissies.ts'
 import type { AppEnv } from '../../core/types.ts'
@@ -23,6 +23,8 @@ import {
 import { Tekst } from '../actiepunten/verwijzingen.tsx'
 import type { Gekozen } from '../actiepunten/views.tsx'
 import { huidigeKeuze } from '../actiepunten/views.tsx'
+import { haalNotulen } from './notulen.ts'
+import { NotulenInhoud, notulenMarkdown, notulenTitel } from './notulen.tsx'
 import * as q from './queries.ts'
 import {
   Doorlopen,
@@ -140,7 +142,7 @@ async function bewerkPagina(
   gekozen: Gekozen,
   fout?: Child,
 ) {
-  const { gebruikers } = await keuzes(c.env.DB)
+  const [{ gebruikers }, verwijderbaar] = await Promise.all([keuzes(c.env.DB), q.isLeeg(c.env.DB, v.id)])
   return pagina(
     c,
     'Vergadering bewerken',
@@ -154,7 +156,7 @@ async function bewerkPagina(
         knop="Opslaan"
         terug={`/vergaderingen/${v.id}`}
       />
-      {v.besproken === 0 && (
+      {verwijderbaar && (
         <form method="post" action={`/vergaderingen/${v.id}/verwijderen`} class="losse-actie">
           <button class="stil">Vergadering verwijderen</button>
         </form>
@@ -222,6 +224,7 @@ async function doorloopPagina(
         nummers={nummers}
         verder={naarStop(v.id, q.volgendeStop(stops, nummer))}
         invoer={invoer}
+        lijsten={mag(ik(c).rol, 'lijsten.schrijven')}
       />
     </>,
     fout ? 400 : 200,
@@ -273,30 +276,34 @@ routes.post(
   },
 )
 
-// --- Detail -----------------------------------------------------------------
+// --- Detail en notulen -----------------------------------------------------
 
-routes.get(ID, lezen, async (c) => {
+async function notulenVoor(c: C) {
   const db = c.env.DB
   const id = Number(c.req.param('id'))
-  const schrijver = magSchrijven(c)
-  const [detail, { nummers }, stops] = await Promise.all([
-    q.vergaderingDetail(db, id),
-    keuzes(db),
-    schrijver ? q.route(db, id) : [],
-  ])
+  const [detail, { nummers }] = await Promise.all([q.vergaderingDetail(db, id), keuzes(db)])
   if (!detail) throw bestaatNiet()
-  const { vergadering: v, besproken, vorige, volgende } = detail
-  const punten = [...Map.groupBy(besproken, (b) => b.nummer).values()]
+  return { ...detail, nummers, notulen: await haalNotulen(db, detail.vergadering) }
+}
+
+routes.get(ID, lezen, async (c) => {
+  const schrijver = magSchrijven(c)
+  const [{ vergadering: v, vorige, volgende, nummers, notulen }, stops] = await Promise.all([
+    notulenVoor(c),
+    schrijver ? q.route(c.env.DB, Number(c.req.param('id'))) : [],
+  ])
   const open = stops.filter((s) => !s.besproken).length
   // Bij een oude vergadering zegt het aantal open punten niets; daar volstaat een gewone link.
   const actueel = v.datum >= dagenTerug(14)
   return pagina(
     c,
-    `${SOORT[v.type]} ${toonDatumLang(v.datum)}`,
+    notulenTitel(notulen),
     <>
       <div class="feiten">
         <span>Aanwezig: {v.aanwezigen ?? 'onbekend'}</span>
         {schrijver && <a href={`/vergaderingen/${v.id}/bewerken`}>Bewerken</a>}
+        <a href={`/vergaderingen/${v.id}/notulen`}>Notulen afdrukken</a>
+        <a href={`/vergaderingen/${v.id}/notulen.md`}>Markdown downloaden</a>
         {schrijver && open > 0 && !actueel && (
           <a href={`/vergaderingen/${v.id}/doorlopen`}>Actiepunten doorlopen</a>
         )}
@@ -310,31 +317,41 @@ routes.get(ID, lezen, async (c) => {
           <span>{open === 1 ? 'Nog 1 punt niet besproken' : `Nog ${open} punten niet besproken`}</span>
         </p>
       )}
-      <h2>Actiepunten</h2>
-      {punten.length === 0 ? (
-        <p class="leeg">Er zijn geen updates aan deze vergadering gekoppeld.</p>
-      ) : (
-        <div class="notulen">
-          {punten.map((updates) => (
-            <article>
-              <h3>
-                <a href={`/actiepunten/${updates[0]!.nummer}`}>{updates[0]!.titel}</a>
-              </h3>
-              {updates.map((u) => (
-                <div class={u.soort === 'tekst' ? undefined : 'systeem'}>
-                  <Tekst tekst={u.tekst} nummers={nummers} />
-                </div>
-              ))}
-            </article>
-          ))}
-        </div>
-      )}
+      <NotulenInhoud n={notulen} nummers={nummers} schrijver={schrijver && mag(ik(c).rol, 'lijsten.schrijven')} />
       <nav class="bladeren" aria-label="Andere vergaderingen">
         {vorige ? <a href={`/vergaderingen/${vorige.id}`}>Vorige: {toonDatum(vorige.datum)}</a> : <span />}
         {volgende && <a href={`/vergaderingen/${volgende.id}`}>Volgende: {toonDatum(volgende.datum)}</a>}
       </nav>
     </>,
   )
+})
+
+routes.get(`${ID}/notulen`, lezen, async (c) => {
+  const { vergadering: v, nummers, notulen } = await notulenVoor(c)
+  return afdruk(
+    c,
+    notulenTitel(notulen),
+    <>
+      <p class="rij geen-afdruk">
+        <button type="button" data-afdrukken hidden>
+          Afdrukken
+        </button>
+        <a href={`/vergaderingen/${v.id}/notulen.md`}>Markdown downloaden</a>
+        <a href={`/vergaderingen/${v.id}`}>Terug naar de vergadering</a>
+      </p>
+      <p>Aanwezig: {v.aanwezigen ?? 'onbekend'}</p>
+      {v.notities && <Tekst tekst={v.notities} nummers={nummers} />}
+      <NotulenInhoud n={notulen} nummers={nummers} schrijver={false} />
+    </>,
+  )
+})
+
+routes.get(`${ID}/notulen.md`, lezen, async (c) => {
+  const { vergadering: v, notulen } = await notulenVoor(c)
+  return c.body(notulenMarkdown(notulen), 200, {
+    'Content-Type': 'text/markdown; charset=utf-8',
+    'Content-Disposition': `attachment; filename="notulen-${v.datum}-${v.type}.md"`,
+  })
 })
 
 export const vergaderingen: Module = {

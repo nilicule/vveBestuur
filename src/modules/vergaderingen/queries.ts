@@ -8,13 +8,7 @@ export type VergaderingRij = {
   notities: string
   aanwezigen: string | null
   besproken: number
-}
-export type Besproken = {
-  nummer: number
-  titel: string
-  prio: 1 | 2
-  soort: 'tekst' | 'toewijzing' | 'status'
-  tekst: string
+  besluiten: number
 }
 
 const SELECT = `SELECT v.id, v.datum, v.type, v.notities,
@@ -22,7 +16,8 @@ const SELECT = `SELECT v.id, v.datum, v.type, v.notities,
      FROM meeting_attendees a LEFT JOIN users u ON u.id = a.user_id
      WHERE a.meeting_id = v.id) AS aanwezigen,
     (SELECT COUNT(DISTINCT x.action_item_id) FROM action_item_updates x
-     WHERE x.meeting_id = v.id) AS besproken
+     WHERE x.meeting_id = v.id) AS besproken,
+    (SELECT COUNT(*) FROM decisions d WHERE d.meeting_id = v.id) AS besluiten
   FROM meetings v`
 
 /** Nieuwste eerst. Een limiet van -1 betekent in SQLite: alles. */
@@ -43,15 +38,8 @@ export async function vergaderingDetail(db: D1Database, id: number) {
          ORDER BY datum ${richting === '<' ? 'DESC' : 'ASC'}, id ${richting === '<' ? 'DESC' : 'ASC'} LIMIT 1`,
       )
       .bind(id)
-  const [vergadering, besproken, vorige, volgende] = await db.batch([
+  const [vergadering, vorige, volgende] = await db.batch([
     db.prepare(`${SELECT} WHERE v.id = ?`).bind(id),
-    db
-      .prepare(
-        `SELECT a.nummer, a.titel, a.prio, x.soort, x.tekst
-         FROM action_item_updates x JOIN action_items a ON a.id = x.action_item_id
-         WHERE x.meeting_id = ? ORDER BY a.prio, a.nummer, x.id`,
-      )
-      .bind(id),
     buur('<'),
     buur('>'),
   ])
@@ -60,7 +48,6 @@ export async function vergaderingDetail(db: D1Database, id: number) {
   if (!gevonden) return null
   return {
     vergadering: gevonden,
-    besproken: (besproken?.results ?? []) as Besproken[],
     vorige: vorige?.results[0] as Buur | undefined,
     volgende: volgende?.results[0] as Buur | undefined,
   }
@@ -147,7 +134,9 @@ export const bewerkVergadering = (
            (SELECT action_item_id FROM action_item_updates WHERE meeting_id = ?3)`,
       )
       .bind(v.datum, oud.datum, oud.id),
-    db.prepare('UPDATE action_item_updates SET datum = ? WHERE meeting_id = ?').bind(v.datum, oud.id),
+    ...['action_item_updates', 'decisions', 'alv_items', 'other_topics', 'other_topic_updates'].map((tabel) =>
+      db.prepare(`UPDATE ${tabel} SET datum = ? WHERE meeting_id = ?`).bind(v.datum, oud.id),
+    ),
     db
       .prepare('UPDATE meetings SET datum = ?, type = ?, notities = ? WHERE id = ?')
       .bind(v.datum, v.type, v.notities, oud.id),
@@ -163,11 +152,20 @@ export const bewerkVergadering = (
   ])
 
 /** False als er al iets aan de vergadering hangt. */
+const GEKOPPELD = ['action_item_updates', 'decisions', 'alv_items', 'other_topics', 'other_topic_updates']
+const leeg = (id: number) => ({
+  sql: GEKOPPELD.map((t) => `NOT EXISTS (SELECT 1 FROM ${t} WHERE meeting_id = ?)`).join(' AND '),
+  waarden: GEKOPPELD.map(() => id),
+})
+
+/** Hangt er nog niets aan de vergadering? Alleen dan kan ze weg. */
+export const isLeeg = async (db: D1Database, id: number) => {
+  const { sql, waarden } = leeg(id)
+  return (await db.prepare(`SELECT ${sql} AS leeg`).bind(...waarden).first<{ leeg: number }>())!.leeg === 1
+}
+
 export async function verwijderVergadering(db: D1Database, auteurId: number, v: VergaderingRij) {
-  const mits = {
-    sql: 'NOT EXISTS (SELECT 1 FROM action_item_updates WHERE meeting_id = ?)',
-    waarden: [v.id],
-  }
+  const mits = leeg(v.id)
   const [, weg] = await db.batch([
     auditRegel(
       db,

@@ -83,7 +83,7 @@ export async function lijst(db: D1Database, f: Filter) {
            ORDER BY COALESCE(xm.datum, x.datum) DESC, x.id DESC LIMIT 1)
          LEFT JOIN meetings m ON m.id = l.meeting_id
          ${waar.length ? `WHERE ${waar.join(' AND ')}` : ''}
-         ORDER BY a.status = 'afgerond', a.prio, a.nummer`,
+         ORDER BY ${f.status === 'afgerond' ? 'a.closed_at DESC, a.nummer' : "a.status = 'afgerond', a.prio, a.nummer"}`,
       )
       .bind(...waarden),
     // Werkverdeling: lopende punten per persoon, en de punten zonder eigenaar.

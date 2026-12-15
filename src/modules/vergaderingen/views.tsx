@@ -8,6 +8,8 @@ import {
 } from '../actiepunten/queries.ts'
 import { Tekst, type Nummers } from '../actiepunten/verwijzingen.tsx'
 import { huidigeKeuze, PersonenKeuze, PrioBadge, StatusKeuze, type Gekozen } from '../actiepunten/views.tsx'
+import { ALV, BESLUITEN, NieuwFormulier } from '../lijsten/eenvoudig.tsx'
+import { NieuwOnderwerp } from '../lijsten/overig.tsx'
 import type { Stop, VergaderingRij } from './queries.ts'
 
 export const SOORT = { bestuur: 'Bestuursvergadering', alv: 'ALV' }
@@ -26,7 +28,10 @@ export const VergaderingLijst = ({ vergaderingen }: { vergaderingen: Vergadering
             <a href={`/vergaderingen/${v.id}`}>{toonDatumLang(v.datum)}</a>{' '}
             {v.type === 'alv' && <span class="badge">ALV</span>}
           </h3>
-          <span>{aantalPunten(v.besproken)}</span>
+          <span>
+            {aantalPunten(v.besproken)}
+            {v.besluiten > 0 && (v.besluiten === 1 ? ', 1 besluit' : `, ${v.besluiten} besluiten`)}
+          </span>
           <small>{v.aanwezigen ?? 'Aanwezigen onbekend'}</small>
         </li>
       ))}
@@ -86,6 +91,8 @@ export const Doorlopen = (p: {
   nummers: Nummers
   /** Waar "Overslaan" naartoe gaat. */
   verder: string
+  /** Mag besluiten, ALV-punten en overige punten vastleggen. */
+  lijsten?: boolean
   invoer?: { tekst: string; status: string; gekozen: Gekozen }
 }) => {
   const basis = `/vergaderingen/${p.vergadering.id}/doorlopen`
@@ -183,6 +190,17 @@ export const Doorlopen = (p: {
           <a href={`/actiepunten/${p.punt.nummer}`}>Hele tijdlijn</a>
         </section>
       </form>
+
+      {p.lijsten && (
+        <section class="ook-vastleggen" aria-label="Ook vastleggen in deze vergadering">
+          <h2>Ook vastleggen</h2>
+          <div class="drie">
+            <NieuwFormulier k={BESLUITEN} vergadering={p.vergadering.id} terug={hier} />
+            <NieuwFormulier k={ALV} vergadering={p.vergadering.id} terug={hier} />
+            <NieuwOnderwerp vergadering={p.vergadering.id} terug={hier} />
+          </div>
+        </section>
+      )}
     </>
   )
 }

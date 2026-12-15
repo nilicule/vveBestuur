@@ -37,4 +37,4 @@ export async function leesPersonen(c: Context<AppEnv>, huidig: Eigenaar[]) {
  * Al het andere wordt genegeerd, dus dit kan geen open redirect worden.
  */
 export const veiligTerug = (terug: string | undefined): string | null =>
-  terug && /^\/(vergaderingen\/\d+\/doorlopen\?punt=\d+)?$/.test(terug) ? terug : null
+  terug && /^\/(vergaderingen\/\d+(\/doorlopen\?punt=\d+|#[a-z]+)?)?$/.test(terug) ? terug : null

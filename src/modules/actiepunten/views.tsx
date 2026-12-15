@@ -173,11 +173,15 @@ export const PersonenKeuze = (p: {
   )
 }
 
-const VergaderingKeuze = (p: { vergaderingen: Vergadering[]; gekozen?: string }) => (
+export const VergaderingKeuze = (p: {
+  vergaderingen: Vergadering[]
+  gekozen?: string
+  leeg?: string
+}) => (
   <label>
     Vergadering
     <select name="vergadering">
-      <option value="">Geen (datum van vandaag)</option>
+      <option value="">{p.leeg ?? 'Geen (datum van vandaag)'}</option>
       {p.vergaderingen.map((v) => (
         <option value={v.id} selected={String(v.id) === p.gekozen}>
           {toonDatum(v.datum)} ({v.type === 'alv' ? 'ALV' : 'bestuur'})

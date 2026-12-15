@@ -3,7 +3,7 @@ import { hashToken, nieuwToken } from '../src/core/tokens.ts'
 import { hashWachtwoord } from '../src/core/wachtwoord.ts'
 import { vandaag } from '../src/core/datum.ts'
 import { alleenLokaal, query, sql, stop, voerUit } from './lib.ts'
-import { GEBRUIKERS, PUNTEN, toonAccounts, VERGADERINGEN } from './seed-data.ts'
+import { ALV_PUNTEN, BESLUITEN, GEBRUIKERS, OVERIG, PUNTEN, toonAccounts, VERGADERINGEN } from './seed-data.ts'
 
 alleenLokaal('db:seed:local')
 
@@ -66,6 +66,27 @@ for (const p of PUNTEN) {
   if (p.wie.length) update(p.sinds, 'toewijzing', `Toegewezen aan ${p.wie.map(naamVan).join(', ')}.`)
   for (const [vergadering, tekst] of p.updates) update(vergadering, 'tekst', tekst)
   if (p.klaar) update(p.klaar, 'status', 'Status gewijzigd van Open naar Afgerond.')
+}
+const admin = userId('admin')
+for (const [v, tekst] of BESLUITEN)
+  regels.push(
+    `INSERT INTO decisions (datum, besluit, meeting_id, auteur_id) VALUES (${sql(datums.get(v)!)}, ${sql(tekst)}, ${v}, ${admin});`,
+  )
+for (const [v, tekst, klaar] of ALV_PUNTEN)
+  regels.push(
+    `INSERT INTO alv_items (datum, punt, afgehandeld, meeting_id, auteur_id)
+     VALUES (${[datums.get(v)!, tekst, klaar ? datums.get(klaar)! : null].map(sql).join(', ')}, ${v}, ${admin});`,
+  )
+for (const o of OVERIG) {
+  regels.push(
+    `INSERT INTO other_topics (datum, punt, ingebracht_door, meeting_id, auteur_id)
+     VALUES (${[datums.get(o.vergadering)!, o.punt, o.door ?? ''].map(sql).join(', ')}, ${o.vergadering}, ${admin});`,
+  )
+  for (const [v, tekst] of o.updates)
+    regels.push(
+      `INSERT INTO other_topic_updates (topic_id, meeting_id, datum, tekst, auteur_id)
+       VALUES ((SELECT MAX(id) FROM other_topics), ${v}, ${sql(datums.get(v)!)}, ${sql(tekst)}, ${admin});`,
+    )
 }
 voerUit(regels.join('\n'), '--local')
 

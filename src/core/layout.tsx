@@ -22,6 +22,30 @@ function leesThema(c: Context<AppEnv>): string {
   return thema
 }
 
+/** Een pagina zonder zijbalk, om af te drukken. */
+export function afdruk(c: Context<AppEnv>, titel: string, inhoud: Child) {
+  return c.html(
+    html`<!DOCTYPE html>${(
+      <html lang="nl" data-thema={leesThema(c)}>
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <title>{titel} | Bestuursportaal</title>
+          <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+          <link rel="stylesheet" href="/style.css" />
+          <script src="/app.js" defer></script>
+        </head>
+        <body class="afdruk">
+          <main>
+            <h1>{titel}</h1>
+            {inhoud}
+          </main>
+        </body>
+      </html>
+    )}`,
+  )
+}
+
 export function pagina(
   c: Context<AppEnv>,
   titel: string,

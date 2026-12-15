@@ -22,3 +22,9 @@ document.addEventListener('click', async (e) => {
     knop.textContent = 'Druk op Cmd/Ctrl+C'
   }
 })
+
+// Afdrukknop op de notulen; zonder JavaScript blijft hij verborgen.
+for (const knop of document.querySelectorAll('[data-afdrukken]')) {
+  knop.hidden = false
+  knop.addEventListener('click', () => window.print())
+}

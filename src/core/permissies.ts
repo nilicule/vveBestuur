@@ -18,6 +18,7 @@ const RECHTEN = {
   'actiepunten.schrijven': ['admin', 'bestuur'],
   'actiepunten.toewijzen': ['admin', 'bestuur'],
   'vergaderingen.schrijven': ['admin', 'bestuur'],
+  'lijsten.schrijven': ['admin', 'bestuur'],
 } as const satisfies Record<string, readonly Rol[]>
 
 export type Recht = keyof typeof RECHTEN

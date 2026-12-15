@@ -2,7 +2,15 @@ import { toonDatum, toonDatumLang } from '../../core/datum.ts'
 import { STATUS_LABELS, STATUSSEN } from '../actiepunten/queries.ts'
 import { PrioBadge, StatusBadge } from '../actiepunten/views.tsx'
 import { SOORT } from '../vergaderingen/views.tsx'
-import { BEGIN, fragment, type Treffer, type VergaderingTreffer, type ZoekFilter } from './queries.ts'
+import {
+  BEGIN,
+  fragment,
+  type LijstTreffer,
+  type OverigTreffer,
+  type Treffer,
+  type VergaderingTreffer,
+  type ZoekFilter,
+} from './queries.ts'
 
 const Gemarkeerd = ({ tekst, heel }: { tekst: string; heel?: boolean }) => (
   <>
@@ -20,7 +28,7 @@ export const ZoekVeld = ({ q = '', focus }: { q?: string; focus?: boolean }) => 
       value={q}
       maxlength={200}
       aria-label="Zoeken"
-      placeholder="Zoek in actiepunten, updates en vergaderingen"
+      placeholder="Zoek in actiepunten, besluiten, vergaderingen en meer"
       autofocus={focus}
     />
     <button>Zoeken</button>
@@ -123,50 +131,110 @@ const PuntTreffer = ({ treffers }: { treffers: Treffer[] }) => {
   )
 }
 
+const OverigRegel = ({ treffers }: { treffers: OverigTreffer[] }) => {
+  const eerste = treffers[0]!
+  const url = `/overig/${eerste.topic_id}`
+  const eigen = treffers.find((t) => t.soort === 'overig')
+  const updates = treffers.filter((t) => t.soort === 'overig_update')
+  const rest = updates.length - MAX_PER_PUNT
+  return (
+    <li class="treffer">
+      <h3>
+        <a href={url}>{eigen ? <Gemarkeerd tekst={eigen.gemarkeerde_titel} heel /> : eerste.punt}</a>
+      </h3>
+      {updates.slice(0, MAX_PER_PUNT).map((u) => (
+        <p>
+          <a href={`${url}#update-${u.ref_id}`}>
+            <time datetime={u.datum}>{toonDatum(u.datum)}</time>
+          </a>{' '}
+          <Gemarkeerd tekst={u.tekst} />
+        </p>
+      ))}
+      {rest > 0 && (
+        <p>
+          <a href={url}>{rest === 1 ? 'Nog 1 update' : `Nog ${rest} updates`} met deze zoekterm</a>
+        </p>
+      )}
+    </li>
+  )
+}
+
+const LijstRegel = ({ t }: { t: LijstTreffer }) => (
+  <li class="treffer">
+    <p>
+      {t.meeting_id ? (
+        <a href={`/vergaderingen/${t.meeting_id}`}>
+          <time datetime={t.datum}>{toonDatum(t.datum)}</time>
+        </a>
+      ) : (
+        <time datetime={t.datum}>{toonDatum(t.datum)}</time>
+      )}{' '}
+      {t.afgehandeld && <span class="badge">Afgehandeld</span>} <Gemarkeerd tekst={t.tekst} />
+    </p>
+  </li>
+)
+
+const Groep = (p: { titel: string; aantal: number; link?: string; children: unknown }) =>
+  p.aantal === 0 ? null : (
+    <section class="groep">
+      <div class="kopregel">
+        <h2>
+          {p.titel} <small>{p.aantal}</small>
+        </h2>
+        {p.link && <a href={p.link}>Hele lijst</a>}
+      </div>
+      <ul class="lijstvlak">{p.children}</ul>
+    </section>
+  )
+
 export const Resultaten = (p: {
   punten: Treffer[][]
   vergaderingen: VergaderingTreffer[]
+  overig: OverigTreffer[][]
+  besluiten: LijstTreffer[]
+  alv: LijstTreffer[]
   afgekapt: boolean
 }) =>
-  p.punten.length + p.vergaderingen.length === 0 ? (
+  p.punten.length + p.vergaderingen.length + p.overig.length + p.besluiten.length + p.alv.length === 0 ? (
     <p class="leeg">Niets gevonden. Probeer een korter woord, of zet een filter op Alle.</p>
   ) : (
     <>
       {p.afgekapt && (
         <p class="leeg">Er zijn meer treffers dan hier passen. Voeg een woord of filter toe.</p>
       )}
-      {p.punten.length > 0 && (
-        <section>
-          <h2>
-            Actiepunten <small>{p.punten.length}</small>
-          </h2>
-          <ul class="lijstvlak">
-            {p.punten.map((t) => (
-              <PuntTreffer treffers={t} />
-            ))}
-          </ul>
-        </section>
-      )}
-      {p.vergaderingen.length > 0 && (
-        <section>
-          <h2>
-            Vergaderingen <small>{p.vergaderingen.length}</small>
-          </h2>
-          <ul class="lijstvlak">
-            {p.vergaderingen.map((v) => (
-              <li class="treffer">
-                <h3>
-                  <a href={`/vergaderingen/${v.id}`}>
-                    {SOORT[v.type]} {toonDatumLang(v.datum)}
-                  </a>
-                </h3>
-                <p>
-                  <Gemarkeerd tekst={v.tekst} />
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Groep titel="Actiepunten" aantal={p.punten.length}>
+        {p.punten.map((t) => (
+          <PuntTreffer treffers={t} />
+        ))}
+      </Groep>
+      <Groep titel="Besluiten" aantal={p.besluiten.length} link="/besluiten">
+        {p.besluiten.map((t) => (
+          <LijstRegel t={t} />
+        ))}
+      </Groep>
+      <Groep titel="Overige punten" aantal={p.overig.length}>
+        {p.overig.map((t) => (
+          <OverigRegel treffers={t} />
+        ))}
+      </Groep>
+      <Groep titel="ALV-punten" aantal={p.alv.length} link="/alv">
+        {p.alv.map((t) => (
+          <LijstRegel t={t} />
+        ))}
+      </Groep>
+      <Groep titel="Vergaderingen" aantal={p.vergaderingen.length}>
+        {p.vergaderingen.map((v) => (
+          <li class="treffer">
+            <h3>
+              <a href={`/vergaderingen/${v.id}`}>
+                {SOORT[v.type]} {toonDatumLang(v.datum)}
+              </a>
+            </h3>
+            <p>
+              <Gemarkeerd tekst={v.tekst} />
+            </p>
+          </li>
+        ))}
+      </Groep>
     </>
   )

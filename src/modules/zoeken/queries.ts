@@ -42,6 +42,23 @@ export type Treffer = {
   gemarkeerde_titel: string
   tekst: string
 }
+export type OverigTreffer = {
+  soort: 'overig' | 'overig_update'
+  ref_id: number
+  topic_id: number
+  punt: string
+  datum: string
+  gemarkeerde_titel: string
+  tekst: string
+}
+export type LijstTreffer = {
+  soort: 'besluit' | 'alv'
+  ref_id: number
+  datum: string
+  meeting_id: number | null
+  afgehandeld: string | null
+  tekst: string
+}
 export type VergaderingTreffer = { id: number; datum: string; type: 'bestuur' | 'alv'; tekst: string }
 
 export const BEGIN = '\u0002'
@@ -126,12 +143,65 @@ export async function zoekTekst(db: D1Database, termen: string[], f: ZoekFilter)
     )
     .bind(een.join(' AND '), ...bijVergadering.waarden)
 
-  const [p, v] = await db.batch([punten, vergaderingen])
+  // Overige punten: net als actiepunten, met de datum van het punt zelf als ontstaansdatum.
+  const bijOverigUpdate = moment('COALESCE(m.datum, x.datum)', 'm.type')
+  const bijOnderwerp = moment('t.datum', 'tm.type')
+  const bijAndereOverig = moment('COALESCE(ym.datum, y.datum)', 'ym.type')
+  const overigMetAlles = een
+    .map(
+      () => `SELECT CASE s.type WHEN 'overig_update' THEN x.topic_id ELSE s.ref_id END
+             FROM search_index s LEFT JOIN other_topic_updates x ON s.type = 'overig_update' AND x.id = s.ref_id
+             WHERE s.search_index MATCH ? AND s.type IN ('overig', 'overig_update')`,
+    )
+    .join(' INTERSECT ')
+  const overig = db
+    .prepare(
+      `SELECT s.type AS soort, s.ref_id, t.id AS topic_id, t.punt, COALESCE(m.datum, x.datum, t.datum) AS datum,
+         ${markeer(2)} AS gemarkeerde_titel, ${markeer(3)} AS tekst
+       FROM search_index s
+       LEFT JOIN other_topic_updates x ON s.type = 'overig_update' AND x.id = s.ref_id
+       LEFT JOIN meetings m ON m.id = x.meeting_id
+       JOIN other_topics t ON t.id = CASE s.type WHEN 'overig_update' THEN x.topic_id ELSE s.ref_id END
+       LEFT JOIN meetings tm ON tm.id = t.meeting_id
+       WHERE s.search_index MATCH ? AND s.type IN ('overig', 'overig_update')
+         AND t.id IN (${overigMetAlles})
+         AND CASE s.type WHEN 'overig_update' THEN ${bijOverigUpdate.sql}
+             ELSE (${bijOnderwerp.sql}) OR EXISTS (
+               SELECT 1 FROM other_topic_updates y LEFT JOIN meetings ym ON ym.id = y.meeting_id
+               WHERE y.topic_id = t.id AND ${bijAndereOverig.sql}) END
+         AND ${punt.length ? '0' : '1'}
+       ORDER BY s.type = 'overig_update', datum DESC, s.ref_id DESC
+       LIMIT ${MAX_TREFFERS + 1}`,
+    )
+    .bind(elk, ...een, ...bijOverigUpdate.waarden, ...bijOnderwerp.waarden, ...bijAndereOverig.waarden)
+
+  // Besluiten en ALV-punten zijn een enkele tekst: daarin moeten alle woorden staan.
+  const bijLijst = moment('COALESCE(m.datum, COALESCE(d.datum, a.datum))', 'm.type')
+  const lijsten = db
+    .prepare(
+      `SELECT s.type AS soort, s.ref_id, COALESCE(m.datum, d.datum, a.datum) AS datum,
+         COALESCE(d.meeting_id, a.meeting_id) AS meeting_id, a.afgehandeld, ${markeer(3)} AS tekst
+       FROM search_index s
+       LEFT JOIN decisions d ON s.type = 'besluit' AND d.id = s.ref_id
+       LEFT JOIN alv_items a ON s.type = 'alv' AND a.id = s.ref_id
+       LEFT JOIN meetings m ON m.id = COALESCE(d.meeting_id, a.meeting_id)
+       WHERE s.search_index MATCH ? AND s.type IN ('besluit', 'alv')
+         AND ${bijLijst.sql} AND ${punt.length ? '0' : '1'}
+       ORDER BY datum DESC, s.ref_id DESC LIMIT ${MAX_TREFFERS + 1}`,
+    )
+    .bind(een.join(' AND '), ...bijLijst.waarden)
+
+  const [p, v, o, l] = await db.batch([punten, vergaderingen, overig, lijsten])
   const rijen = p!.results as Treffer[]
+  const overigRijen = o!.results as OverigTreffer[]
+  const lijstRijen = l!.results as LijstTreffer[]
   return {
     punten: [...Map.groupBy(rijen.slice(0, MAX_TREFFERS), (t) => t.nummer).values()],
     vergaderingen: v!.results as VergaderingTreffer[],
-    afgekapt: rijen.length > MAX_TREFFERS,
+    overig: [...Map.groupBy(overigRijen.slice(0, MAX_TREFFERS), (t) => t.topic_id).values()],
+    besluiten: lijstRijen.filter((t) => t.soort === 'besluit').slice(0, MAX_TREFFERS),
+    alv: lijstRijen.filter((t) => t.soort === 'alv').slice(0, MAX_TREFFERS),
+    afgekapt: [rijen, overigRijen, lijstRijen].some((r) => r.length > MAX_TREFFERS),
   }
 }
 

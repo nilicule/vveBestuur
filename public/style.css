@@ -209,6 +209,8 @@ main > form.kaart.bespreken { max-width: none; grid-template-columns: minmax(0, 
 @media (max-width: 48rem) { main > form.kaart.bespreken { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'tekst' 'keuzes' 'knoppen' 'eerder'; } }
 
 /* Zoeken */
+.groep { margin-top: 2.25rem; }
+.groep .kopregel { margin-bottom: .75rem; }
 .zoekveld { display: flex; gap: .6rem; }
 .zoekveld input { flex: 1; min-width: 0; }
 .zoekbalk { margin-bottom: 1.75rem; }
@@ -224,3 +226,45 @@ main > form.kaart.zoeken { max-width: none; }
 .treffer time { font-weight: 650; }
 mark { background: light-dark(#ffe08a, #ffc94a); color: #17213c; border-radius: 2px; }
 .tijdlijn li:target { background: var(--kobalt-waas); box-shadow: 0 0 0 .6rem var(--kobalt-waas); border-radius: 2px; }
+
+/* Lijsten en notulen */
+.regels > li.regel { display: grid; grid-template-columns: 7rem minmax(0, 1fr) auto; gap: .2rem 1.25rem; align-items: baseline; }
+.regel time { font-weight: 650; }
+.regel h3 { font-size: 1rem; }
+.regel h3 a { color: inherit; text-decoration: none; }
+.regel h3 a:hover { text-decoration: underline; }
+.regel small { display: block; }
+.regel .acties { flex-wrap: nowrap; gap: .4rem .9rem; }
+/* Ook vastleggen, onder de vergaderingmodus */
+.ook-vastleggen .drie { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; align-items: start; }
+.ook-vastleggen form.kaart.toevoegen { margin: 0; max-width: none; }
+.ook-vastleggen .naast { grid-template-columns: minmax(0, 1fr); }
+main > form.kaart.toevoegen, .notulen form.kaart.toevoegen { max-width: 44rem; margin-top: 1rem; gap: .75rem; }
+.naast { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: .75rem; }
+.notulen > section { display: grid; gap: 1.25rem; }
+.notulen > section > h2 { margin-bottom: 0; }
+.notulen article > small { display: block; margin-bottom: .2rem; }
+.notulen article .leeg { margin: 0; }
+
+/* Afdrukversie */
+.afdruk main { max-width: 52rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+.afdruk .notulen a { color: inherit; text-decoration: none; }
+@media (max-width: 48rem) {
+  .regels > li.regel { grid-template-columns: minmax(0, 1fr); }
+  .naast { grid-template-columns: minmax(0, 1fr); }
+}
+@media print {
+  html, html[data-thema] { color-scheme: light; }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .geen-afdruk, .zijbalk { display: none !important; }
+  /* Ook de gewone vergaderpagina afdrukbaar: zonder formulieren en knoppen. */
+  .portaal { display: block; }
+  .portaal main { padding: 0; max-width: none; }
+  .portaal main form, .regel .acties, .feiten a, .bladeren, .knop, .knop + span { display: none !important; }
+  .afdruk main { padding: 0; max-width: none; }
+  .lijstvlak { background: none; }
+  .lijstvlak > li { padding: .35rem 0; }
+  .badge { box-shadow: none; padding: 0; background: none; color: #000; }
+  article, .regel { break-inside: avoid; }
+  h2 { break-after: avoid; margin-top: 1.5rem; }
+}

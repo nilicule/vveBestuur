@@ -72,3 +72,29 @@ export const PUNTEN: Punt[] = [
     updates: [[5, 'Klachten over trappenhuis A. Wie pakt dit op?']] },
   { nummer: 35, titel: 'Sleutelplan bijwerken', prio: 2, sinds: 6, wie: ['bestuur1'], updates: [] },
 ]
+
+/** Besluiten: [vergadering, tekst]. */
+export const BESLUITEN: [number, string][] = [
+  [1, 'Het onderhoudscontract van de lift wordt opnieuw aanbesteed, zie #1.'],
+  [2, 'Schildersbedrijf Kwast krijgt de opdracht voor de kozijnen aan de voorzijde.'],
+  [3, 'De ALV stemt in met de begroting en een reservering van € 15.000 voor het dak.'],
+  [4, 'De opstalverzekering gaat over naar Polis & Partners.'],
+  [6, 'Fietsen zonder label worden na vier weken verwijderd.'],
+]
+
+/** Punten voor de ALV: [vergadering, tekst, afgehandeld in vergadering]. */
+export const ALV_PUNTEN: [number, string, number?][] = [
+  [1, 'Begroting en hoogte van de reservering voor het dak.', 3],
+  [2, 'Voorstel camera bij de hoofdingang, met privacyregels.', 3],
+  [5, 'Laadpalen in de parkeerkelder: wie betaalt wat?'],
+  [6, 'Nieuw huishoudelijk reglement ter goedkeuring.'],
+]
+
+/** Overige besproken punten. */
+export const OVERIG: { vergadering: number; punt: string; door?: string; updates: [number, string][] }[] = [
+  { vergadering: 2, punt: 'Overlast duiven op de galerij', door: 'Bewoner nummer 12',
+    updates: [[2, 'Pinnen op de dakrand worden onderzocht.'], [4, 'Pinnen geplaatst, overlast duidelijk minder.']] },
+  { vergadering: 5, punt: 'Kerstboom in de hal', updates: [[5, 'Bram regelt een kleine boom, kosten uit de algemene pot.']] },
+  { vergadering: 6, punt: 'Website van de VvE', door: 'Carla Proef',
+    updates: [[6, 'Idee: een eenvoudige pagina met contactgegevens en de huisregels.']] },
+]
